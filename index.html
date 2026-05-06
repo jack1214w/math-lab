@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>一筆畫圖形實驗室</title>
+  <style>
+    /* ==========================================
+       基本重置與全域樣式
+    ========================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Helvetica Neue', Arial, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      background: #f1f5f9;
+      color: #334155;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================
+       頂部標題列
+    ========================================== */
+    header {
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      color: white;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 3px 12px rgba(37, 99, 235, 0.35);
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    header .subtitle {
+      font-size: 0.82rem;
+      opacity: 0.82;
+      letter-spacing: 0.03em;
+    }
+
+    /* ==========================================
+       主要佈局容器
+    ========================================== */
+    .main-container {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* ==========================================
+       畫布區域（左側主體）
+    ========================================== */
+    .canvas-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 20px;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* ==========================================
+       控制按鈕列
+    ========================================== */
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 100%;
+      max-width: 700px;
+    }
+
+    /* 基本按鈕樣式 */
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.92rem;
+      font-weight: 700;
+      transition: all 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    button:active {
+      transform: scale(0.94);
+    }
+
+    /* 模式切換按鈕（預設非啟用狀態） */
+    .btn-mode {
+      background: #e2e8f0;
+      color: #475569;
+      border: 2px solid transparent;
+    }
+
+    /* 模式切換按鈕啟用狀態 */
+    .btn-mode.active {
+      background: #2563eb;
+      color: white;
+      border-color: #1d4ed8;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    }
+
+    /* 分析按鈕 */
+    .btn-analyze {
+      background: #10b981;
+      color: white;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-analyze:hover {
+      background: #059669;
+    }
+
+    /* 清除按鈕 */
+    .btn-clear {
+      background: white;
+      color: #64748b;
+      border: 2px solid #e2e8f0;
+    }
+
+    .btn-clear:hover {
+      border-color: #ef4444;
+      color: #ef4444;
+    }
+
+    /* ==========================================
+       SVG 畫布外框
+    ========================================== */
+    .canvas-wrapper {
+      background: white;
+      border-radius: 18px;
+      box-shadow: 0 6px 30px rgba(0, 0, 0, 0.10);
+      overflow: hidden;
+      width: 100%;
+      max-width: 700px;
+      /* 防止觸控事件被系統攔截 */
+      touch-action: none;
+    }
+
+    /* SVG 元素本身 */
+    #graphCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+    }
+
+    /* ==========================================
+       模式提示文字
+    ========================================== */
+    .mode-hint {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      text-align: center;
+      letter-spacing: 0.02em;
+    }
+
+    /* ==========================================
+       行動裝置統計列（小螢幕時顯示）
+    ========================================== */
+    .mobile-stats {
+      display: none;
+      gap: 10px;
+      width: 100%;
+      max-width: 700px;
+      justify-content: center;
+    }
+
+    .mobile-stat-badge {
+      background: white;
+      border-radius: 10px;
+      padding: 8px 18px;
+      font-size: 0.85rem;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      color: #475569;
+      font-weight: 600;
+    }
+
+    .mobile-stat-badge strong {
+      color: #2563eb;
+      font-size: 1rem;
+    }
+
+    /* ==========================================
+       側邊教學面板（右側）
+    ========================================== */
+    .side-panel {
+      width: 210px;
+      flex-shrink: 0;
+      background: white;
+      border-left: 1px solid #e2e8f0;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .panel-section-title {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* 統計數字卡片 */
+    .stat-card {
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+      border: 1px solid #e2e8f0;
+    }
+
+    .stat-number {
+      font-size: 2.8rem;
+      font-weight: 900;
+      line-height: 1;
+      color: #2563eb;
+    }
+
+    .stat-number.warning {
+      color: #ef4444;
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: #64748b;
+      margin-top: 5px;
+      line-height: 1.4;
+    }
+
+    /* 奇數點判斷區 */
+    .euler-status {
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      transition: all 0.3s;
+    }
+
+    .euler-ok {
+      background: #f0fdf4;
+      color: #166534;
+      border: 1.5px solid #86efac;
+    }
+
+    .euler-warn {
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1.5px solid #fdba74;
+    }
+
+    .euler-no {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1.5px solid #fca5a5;
+    }
+
+    /* 規則說明方塊 */
+    .rule-block {
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.79rem;
+      line-height: 1.55;
+    }
+
+    .rule-block.green  { background: #f0fdf4; color: #166534; }
+    .rule-block.blue   { background: #eff6ff; color: #1e40af; }
+    .rule-block.red    { background: #fef2f2; color: #991b1b; }
+
+    .rule-block strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 0.82rem;
+    }
+
+    /* ==========================================
+       彈出視窗（Modal）
+    ========================================== */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(3px);
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      background: white;
+      border-radius: 22px;
+      padding: 32px 28px 24px;
+      max-width: 340px;
+      width: 92%;
+      text-align: center;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.22);
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.75); opacity: 0; }
+      to   { transform: scale(1);    opacity: 1; }
+    }
+
+    .modal-icon  { font-size: 3.2rem; margin-bottom: 12px; }
+    .modal-title { font-size: 1.25rem; font-weight: 800; color: #1e293b; margin-bottom: 10px; }
+    .modal-body  { font-size: 0.95rem; color: #64748b; line-height: 1.65; margin-bottom: 22px; }
+
+    .modal-close {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 36px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    }
+
+    /* ==========================================
+       彩帶 Canvas（疊加於最上層）
+    ========================================== */
+    #confettiCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    /* ==========================================
+       響應式：平板 / 手機
+    ========================================== */
+    @media (max-width: 768px) {
+      .side-panel {
+        display: none; /* 小螢幕隱藏側邊欄 */
+      }
+      .mobile-stats {
+        display: flex; /* 改用行動版統計列 */
+      }
+      header h1 { font-size: 1.05rem; }
+      header .subtitle { display: none; }
+    }
+
+    @media (max-width: 420px) {
+      .controls button { font-size: 0.82rem; padding: 9px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==========================================
+       頂部標題列
+  ========================================== -->
+  <header>
+    <h1>🔷 一筆畫圖形實驗室</h1>
+    <span class="subtitle">探索歐拉路徑的秘密</span>
+  </header>
+
+  <!-- ==========================================
+       主要佈局
+  ========================================== -->
+  <div class="main-container">
+
+    <!-- 左側畫布區域 -->
+    <div class="canvas-area">
+
+      <!-- 模式切換 + 功能按鈕 -->
+      <div class="controls">
+        <button class="btn-mode active" id="btnDesign"    onclick="switchMode('design')">✏️ 設計模式</button>
+        <button class="btn-mode"        id="btnChallenge" onclick="switchMode('challenge')">🎯 挑戰模式</button>
+        <button class="btn-analyze" onclick="analyzeGraph()">🔍 分析圖形</button>
+        <button class="btn-clear"   onclick="clearGraph()">🗑️ 清除</button>
+      </div>
+
+      <!-- 行動端統計列（小螢幕才顯示） -->
+      <div class="mobile-stats">
+        <div class="mobile-stat-badge">奇數點：<strong id="mobileOddCount">0</strong> 個</div>
+        <div class="mobile-stat-badge">連線數：<strong id="mobileEdgeCount">0</strong> 條</div>
+      </div>
+
+      <!-- SVG 圖形畫布 -->
+      <div class="canvas-wrapper">
+        <svg id="graphCanvas" viewBox="0 0 620 480" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <!-- 目前模式說明文字 -->
+      <p class="mode-hint" id="modeHint">點擊兩個格點即可建立連線，再次點擊同一條線可移除</p>
+
+    </div>
+
+    <!-- 右側教學面板 -->
+    <div class="side-panel">
+
+      <div class="panel-section-title">📊 即時統計</div>
+
+      <!-- 奇數點數量 -->
+      <div class="stat-card">
+        <div class="stat-number" id="oddCount">0</div>
+        <div class="stat-label">奇數度數的頂點數</div>
+      </div>
+
+      <!-- 連線總數 -->
+      <div class="stat-card" style="background:#f0fdf4; border-color:#bbf7d0;">
+        <div class="stat-number" style="color:#10b981;" id="edgeCount">0</div>
+        <div class="stat-label">連線（邊）總數</div>
+      </div>
+
+      <!-- 一筆畫可行性狀態 -->
+      <div class="euler-status euler-ok" id="eulerStatus">
+        ── 尚無連線 ──
+      </div>
+
+      <div class="panel-section-title" style="margin-top:4px;">📖 一筆畫規則</div>
+
+      <!-- 三條規則說明 -->
+      <div class="rule-block green">
+        <strong>🟢 從任意點出發</strong>
+        奇數點 = <b>0</b> 個<br>（起終點相同）
+      </div>
+      <div class="rule-block blue">
+        <strong>🔵 從奇數點出發</strong>
+        奇數點 = <b>2</b> 個<br>（起終點不同）
+      </div>
+      <div class="rule-block red">
+        <strong>🔴 無法一筆畫</strong>
+        奇數點 ≥ <b>4</b> 個<br>（需調整圖形）
+      </div>
+
+      <div class="panel-section-title" style="margin-top:4px;">💡 什麼是度數？</div>
+      <div class="rule-block" style="background:#faf5ff; color:#4c1d95;">
+        每個頂點上有幾條線，就叫做「度數」。<br>
+        度數是奇數的頂點，就叫做「<b>奇數點</b>」。
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 彩帶動畫 Canvas -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- 彈出視窗 -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <div class="modal-icon"  id="modalIcon">💡</div>
+      <div class="modal-title" id="modalTitle">提示</div>
+      <div class="modal-body"  id="modalBody"></div>
+      <button class="modal-close" onclick="closeModal()">知道了！</button>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       JavaScript 主程式
+  ========================================== -->
+  <script>
+    'use strict';
+
+    /* ==========================================
+       一、常數與全域狀態
+    ========================================== */
+
+    // 格點參數（7欄 × 6列）
+    const COLS    = 7;
+    const ROWS    = 6;
+    const PAD_X   = 55;   // 水平邊距
+    const PAD_Y   = 50;   // 垂直邊距
+    const VB_W    = 620;  // viewBox 寬度
+    const VB_H    = 480;  // viewBox 高度
+
+    // 預先計算格點間距
+    const STEP_X  = (VB_W - PAD_X * 2) / (COLS - 1);
+    const STEP_Y  = (VB_H - PAD_Y * 2) / (ROWS - 1);
+
+    // 點擊判定半徑（viewBox 單位）
+    const HIT_R   = 26;
+
+    /* --- 圖形資料 --- */
+    let vertices = [];    // [{id, x, y, degree}]
+    let edges    = [];    // [{id, v1, v2}]  v1 < v2 保證唯一
+    let edgeCounter = 0;  // 邊 ID 流水號
+
+    /* --- 設計模式：等待第二個點 --- */
+    let selectedVid = null;   // 第一個被選中的頂點 ID（null = 無）
+
+    /* --- 挑戰模式狀態 --- */
+    let isChallengeMode  = false;
+    let isDragging       = false;
+    let dragCurrentVid   = null;  // 拖曳中目前所在頂點
+    let tracedEdgeIds    = new Set();   // 已畫過的邊 ID
+    let dragPathVids     = [];          // 路徑頂點序列（供繪製軌跡用）
+
+    const svg = document.getElementById('graphCanvas');
+
+    /* ==========================================
+       二、初始化
+    ========================================== */
+
+    function init() {
+      buildGrid();
+      render();
+      updateStats();
+    }
+
+    // 建立格點陣列
+    function buildGrid() {
+      vertices = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const id = r * COLS + c;
+          vertices.push({
+            id,
+            x: PAD_X + c * STEP_X,
+            y: PAD_Y + r * STEP_Y,
+            degree: 0
+          });
+        }
+      }
+    }
+
+    /* ==========================================
+       三、圖形計算
+    ========================================== */
+
+    // 根據 edges 重新計算所有頂點的度數
+    function recalcDegrees() {
+      vertices.forEach(v => { v.degree = 0; });
+      edges.forEach(e => {
+        vertices[e.v1].degree++;
+        vertices[e.v2].degree++;
+      });
+    }
+
+    // 回傳「度數 > 0 且為奇數」的頂點數量
+    function countOddVertices() {
+      return vertices.filter(v => v.degree > 0 && v.degree % 2 !== 0).length;
+    }
+
+    // 找出距離給定座標最近且在 HIT_R 範圍內的頂點
+    function findNearestVertex(x, y) {
+      let nearest = null;
+      let minDist = Infinity;
+      vertices.forEach(v => {
+        const d = Math.hypot(v.x - x, v.y - y);
+        if (d < HIT_R && d < minDist) {
+          minDist = d;
+          nearest = v;
+        }
+      });
+      return nearest;
+    }
+
+    // 建立或移除邊（切換）
+    function toggleEdge(vid1, vid2) {
+      const [a, b] = vid1 < vid2 ? [vid1, vid2] : [vid2, vid1];
+      const idx = edges.findIndex(e => e.v1 === a && e.v2 === b);
+      if (idx >= 0) {
+        edges.splice(idx, 1);   // 已存在 → 移除
+      } else {
+        edges.push({ id: edgeCounter++, v1: a, v2: b }); // 不存在 → 新增
+      }
+      recalcDegrees();
+    }
+
+    /* ==========================================
+       四、SVG 渲染
+    ========================================== */
+
+    // 建立 SVG 元素的輔助函式（避免重複的 createElementNS 呼叫）
+    function svgEl(tag, attrs, text) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    function render() {
+      svg.innerHTML = '';   // 清空後重繪
+
+      // ── 4-1 繪製挑戰模式的拖曳軌跡（橘色） ──
+      if (isChallengeMode && dragPathVids.length >= 2) {
+        for (let i = 0; i < dragPathVids.length - 1; i++) {
+          const a = vertices[dragPathVids[i]];
+          const b = vertices[dragPathVids[i + 1]];
+          svg.appendChild(svgEl('line', {
+            x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+            stroke: '#f59e0b', 'stroke-width': 7,
+            'stroke-linecap': 'round', opacity: 0.7
+          }));
+        }
+      }
+
+      // ── 4-2 繪製所有邊 ──
+      edges.forEach(e => {
+        const a = vertices[e.v1];
+        const b = vertices[e.v2];
+        const traced = isChallengeMode && tracedEdgeIds.has(e.id);
+        svg.appendChild(svgEl('line', {
+          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+          stroke:          traced ? '#10b981' : '#475569',
+          'stroke-width':  traced ? 5.5 : 3,
+          'stroke-linecap': 'round',
+          opacity:          traced ? 1 : 0.65
+        }));
+      });
+
+      // ── 4-3 繪製所有頂點 ──
+      vertices.forEach(v => {
+        const hasEdge  = v.degree > 0;
+        const isOdd    = hasEdge && v.degree % 2 !== 0;
+        const isSelected = (!isChallengeMode) && v.id === selectedVid;
+        const isDragCurrent = isChallengeMode && v.id === dragCurrentVid;
+
+        if (!hasEdge) {
+          // 無連線的格點：小灰點 + 可點擊的透明碰撞區
+          svg.appendChild(svgEl('circle', {
+            cx: v.x, cy: v.y, r: 5,
+            fill: '#cbd5e1', stroke: 'none'
+          }));
+          if (!isChallengeMode) {
+            svg.appendChild(svgEl('circle', {
+              cx: v.x, cy: v.y, r: HIT_R,
+              fill: 'transparent', style: 'cursor:pointer'
+            }));
+          }
+          return;
+        }
+
+        // 奇數點：背景暈光圈
+        if (isOdd) {
+          svg.appendChild(svgEl('circle', {
+            cx: v.x, cy: v.y, r: 18,
+            fill: '#fee2e2', stroke: '#f87171', 'stroke-width': 1.5, opacity: 0.75
+          }));
+        }
+
+        // 主要圓點顏色邏輯
+        let fillColor;
+        if      (isSelected)     fillColor = '#f59e0b';       // 選取中：金色
+        else if (isDragCurrent)  fillColor = '#f59e0b';       // 拖曳停留：金色
+        else if (isOdd)          fillColor = '#ef4444';       // 奇數點：紅色
+        else                     fillColor = '#2563eb';       // 偶數點：藍色
+
+        svg.appendChild(svgEl('circle', {
+          cx: v.x, cy: v.y, r: 13,
+          fill: fillColor, stroke: 'white', 'stroke-width': 2.5,
+          style: 'cursor:pointer'
+        }));
+
+        // 度數數字標籤
+        svg.appendChild(svgEl('text', {
+          x: v.x, y: v.y + 5,
+          'text-anchor': 'middle',
+          'font-size': 12, 'font-weight': 'bold',
+          fill: 'white',
+          style: 'pointer-events:none; user-select:none;'
+        }, String(v.degree)));
+      });
+
+      // ── 4-4 拖曳起點的指示圈（脈衝環） ──
+      if (isChallengeMode && dragPathVids.length > 0) {
+        const sv = vertices[dragPathVids[0]];
+        svg.appendChild(svgEl('circle', {
+          cx: sv.x, cy: sv.y, r: 22,
+          fill: 'none', stroke: '#f59e0b', 'stroke-width': 2.5, opacity: 0.6
+        }));
+      }
+    }
+
+    /* ==========================================
+       五、更新統計面板
+    ========================================== */
+
+    function updateStats() {
+      const odd  = countOddVertices();
+      const ecnt = edges.length;
+
+      // 更新數字
+      document.getElementById('oddCount').textContent       = odd;
+      document.getElementById('edgeCount').textContent      = ecnt;
+      document.getElementById('mobileOddCount').textContent = odd;
+      document.getElementById('mobileEdgeCount').textContent = ecnt;
+
+      // 奇數點數量文字顏色（>=4 時變紅）
+      const oddEl = document.getElementById('oddCount');
+      oddEl.classList.toggle('warning', odd >= 4);
+
+      // 歐拉路徑可行性狀態方塊
+      const statusEl = document.getElementById('eulerStatus');
+      statusEl.className = 'euler-status';
+      if (ecnt === 0) {
+        statusEl.textContent = '── 尚無連線 ──';
+        statusEl.classList.add('euler-ok');
+      } else if (odd === 0) {
+        statusEl.textContent = '🟢 可以一筆畫！（閉合路徑）';
+        statusEl.classList.add('euler-ok');
+      } else if (odd === 2) {
+        statusEl.textContent = '🔵 可以一筆畫！（從紅點出發）';
+        statusEl.classList.add('euler-warn');
+      } else {
+        statusEl.textContent = `🔴 無法一筆畫（${odd} 個奇數點）`;
+        statusEl.classList.add('euler-no');
+      }
+    }
+
+    /* ==========================================
+       六、取得 SVG viewBox 座標
+    ========================================== */
+
+    // 將 DOM 事件座標換算為 SVG viewBox 座標（相容 touch / mouse）
+    function getSVGPoint(event) {
+      const rect  = svg.getBoundingClientRect();
+      const scaleX = VB_W / rect.width;
+      const scaleY = VB_H / rect.height;
+
+      let cx, cy;
+      if (event.touches && event.touches.length > 0) {
+        cx = event.touches[0].clientX;
+        cy = event.touches[0].clientY;
+      } else {
+        cx = event.clientX;
+        cy = event.clientY;
+      }
+      return {
+        x: (cx - rect.left) * scaleX,
+        y: (cy - rect.top)  * scaleY
+      };
+    }
+
+    /* ==========================================
+       七、設計模式事件處理
+    ========================================== */
+
+    svg.addEventListener('click', (e) => {
+      if (isChallengeMode) return;
+
+      const { x, y } = getSVGPoint(e);
+      const v = findNearestVertex(x, y);
+      if (!v) return;
+
+      if (selectedVid === null) {
+        // 第一次點擊：選取這個點
+        selectedVid = v.id;
+      } else if (selectedVid === v.id) {
+        // 點同一個點兩次：取消選取
+        selectedVid = null;
+      } else {
+        // 第二次點擊不同點：切換（建立或移除）邊
+        toggleEdge(selectedVid, v.id);
+        selectedVid = null;
+      }
+
+      render();
+      updateStats();
+    });
+
+    /* ==========================================
+       八、挑戰模式：拖曳事件處理
+    ========================================== */
+
+    // ── 8-1 拖曳開始 ──
+    function handleDragStart(e) {
+      if (!isChallengeMode) return;
+      e.preventDefault();
+
+      const { x, y } = getSVGPoint(e);
+      const v = findNearestVertex(x, y);
+      if (!v || v.degree === 0) return;   // 只能從有邊的點出發
+
+      isDragging    = true;
+      dragCurrentVid = v.id;
+      dragPathVids   = [v.id];
+      tracedEdgeIds.clear();   // 每次重新開始拖曳就重置
+
+      render();
+    }
+
+    // ── 8-2 拖曳移動 ──
+    function handleDragMove(e) {
+      if (!isChallengeMode || !isDragging) return;
+      e.preventDefault();
+
+      const { x, y } = getSVGPoint(e);
+      const v = findNearestVertex(x, y);
+      if (!v || v.id === dragCurrentVid) return;   // 同一個點不重複
+
+      // 確認兩點之間有邊存在
+      const [a, b] = dragCurrentVid < v.id
+        ? [dragCurrentVid, v.id]
+        : [v.id, dragCurrentVid];
+      const edge = edges.find(e => e.v1 === a && e.v2 === b);
+
+      if (!edge)                   return;   // 兩點不相鄰
+      if (tracedEdgeIds.has(edge.id)) return;   // 這條邊已畫過
+
+      // 記錄這條邊
+      tracedEdgeIds.add(edge.id);
+      dragCurrentVid = v.id;
+      dragPathVids.push(v.id);
+
+      render();
+
+      // 檢查是否畫完所有邊
+      if (tracedEdgeIds.size === edges.length) {
+        isDragging = false;
+        setTimeout(triggerSuccess, 250);
+      }
+    }
+
+    // ── 8-3 拖曳結束 ──
+    function handleDragEnd(e) {
+      if (!isChallengeMode) return;
+      isDragging = false;
+    }
+
+    // 綁定事件（touch 與 mouse 皆支援）
+    svg.addEventListener('mousedown',  handleDragStart);
+    svg.addEventListener('mousemove',  handleDragMove);
+    svg.addEventListener('mouseup',    handleDragEnd);
+    svg.addEventListener('mouseleave', handleDragEnd);
+    svg.addEventListener('touchstart', handleDragStart, { passive: false });
+    svg.addEventListener('touchmove',  handleDragMove,  { passive: false });
+    svg.addEventListener('touchend',   handleDragEnd);
+
+    /* ==========================================
+       九、模式切換
+    ========================================== */
+
+    function switchMode(mode) {
+      if (mode === 'challenge') {
+        // 需要有邊才能進挑戰模式
+        if (edges.length === 0) {
+          showModal('⚠️', '圖形是空的！', '請先在「設計模式」下點擊格點來建立連線，再切換到挑戰模式。');
+          return;
+        }
+        isChallengeMode = true;
+        // 重置挑戰狀態
+        tracedEdgeIds.clear();
+        dragPathVids   = [];
+        dragCurrentVid = null;
+        isDragging     = false;
+
+        document.getElementById('btnDesign').classList.remove('active');
+        document.getElementById('btnChallenge').classList.add('active');
+        document.getElementById('modeHint').textContent = '從任意頂點開始拖曳，不重複地一筆畫完所有線段！';
+      } else {
+        // 回到設計模式
+        isChallengeMode = false;
+        selectedVid     = null;
+
+        document.getElementById('btnChallenge').classList.remove('active');
+        document.getElementById('btnDesign').classList.add('active');
+        document.getElementById('modeHint').textContent = '點擊兩個格點即可建立連線，再次點擊同一條線可移除';
+      }
+      render();
+    }
+
+    /* ==========================================
+       十、圖形分析（判斷一筆畫可行性）
+    ========================================== */
+
+    function analyzeGraph() {
+      if (edges.length === 0) {
+        showModal('💡', '圖形是空的！', '請先在設計模式下點擊格點來建立連線，再點分析。');
+        return;
+      }
+
+      const odd = countOddVertices();
+
+      if (odd === 0) {
+        showModal('🎉', '可以一筆畫！',
+          '目前有 <b>0</b> 個奇數點，從<b>任意頂點</b>出發都可以一筆畫完，而且終點與起點相同！');
+      } else if (odd === 2) {
+        showModal('✅', '可以一筆畫！',
+          '目前有 <b>2</b> 個奇數點（紅色圓圈），從其中<b>一個紅色頂點</b>出發，就能一筆畫完！');
+      } else {
+        showModal('🤔', '還不行喔！',
+          `現在有 <b>${odd}</b> 個奇數點，再調整看看吧！<br><br>
+           <small>💡 提示：奇數點要變成 <b>0</b> 個或 <b>2</b> 個，才能一筆畫。<br>
+           試試看在奇數點上再連一條線，或拿掉某條線。</small>`);
+      }
+    }
+
+    /* ==========================================
+       十一、清除畫布
+    ========================================== */
+
+    function clearGraph() {
+      edges        = [];
+      edgeCounter  = 0;
+      selectedVid  = null;
+      isChallengeMode = false;
+      isDragging   = false;
+      tracedEdgeIds.clear();
+      dragPathVids   = [];
+      dragCurrentVid = null;
+
+      // 重算度數（全部歸零）
+      recalcDegrees();
+
+      // 重置模式按鈕 UI
+      document.getElementById('btnDesign').classList.add('active');
+      document.getElementById('btnChallenge').classList.remove('active');
+      document.getElementById('modeHint').textContent = '點擊兩個格點即可建立連線，再次點擊同一條線可移除';
+
+      render();
+      updateStats();
+    }
+
+    /* ==========================================
+       十二、彈出視窗
+    ========================================== */
+
+    function showModal(icon, title, bodyHTML) {
+      document.getElementById('modalIcon').textContent  = icon;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML    = bodyHTML;
+      document.getElementById('modalOverlay').classList.add('show');
+    }
+
+    function closeModal() {
+      document.getElementById('modalOverlay').classList.remove('show');
+    }
+
+    // 點擊遮罩半透明區域也可關閉
+    document.getElementById('modalOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modalOverlay') closeModal();
+    });
+
+    /* ==========================================
+       十三、彩帶慶祝效果
+    ========================================== */
+
+    function triggerSuccess() {
+      // 顯示成功彈窗
+      showModal('🎊', '太棒了！一筆畫成功！',
+        '你成功地一筆畫完所有線段，真厲害！<br><br>想再試一次嗎？回到設計模式調整圖形吧！');
+
+      // 啟動彩帶 canvas 動畫
+      const canvas = document.getElementById('confettiCanvas');
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const ctx = canvas.getContext('2d');
+
+      // 彩帶粒子顏色
+      const colors = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'];
+
+      // 建立 180 個彩帶粒子
+      const particles = Array.from({ length: 180 }, () => ({
+        x:  Math.random() * canvas.width,
+        y:  -30 + Math.random() * -80,
+        vx: (Math.random() - 0.5) * 7,
+        vy: Math.random() * 4 + 2,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        w:  Math.random() * 10 + 4,   // 寬
+        h:  Math.random() * 5  + 3,   // 高
+        rot: Math.random() * Math.PI * 2,
+        rotV: (Math.random() - 0.5) * 0.25  // 旋轉速度
+      }));
+
+      let frame = 0;
+      const totalFrames = 130;
+
+      function drawFrame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const alpha = Math.max(0, 1 - frame / totalFrames);
+
+        particles.forEach(p => {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+
+          // 更新粒子位置
+          p.x   += p.vx;
+          p.y   += p.vy;
+          p.vy  += 0.12;    // 重力加速
+          p.rot += p.rotV;
+        });
+
+        frame++;
+        if (frame < totalFrames) {
+          requestAnimationFrame(drawFrame);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      requestAnimationFrame(drawFrame);
+    }
+
+    /* ==========================================
+       十四、啟動應用程式
+    ========================================== */
+    init();
+
+  </script>
+</body>
+</html>
