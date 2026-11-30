@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>撿紅點模擬器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f3ec; --panel:#fffdf8; --ink:#1f2328; --muted:#6b6f76; --line:#e3ddd0;
+  --red:#c8322f; --black:#1f2328; --felt:#1f5a43; --felt2:#174634; --accent:#c8322f; --gold:#d9a441;
+  --ok:#2f7d52;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif;font-size:15px;line-height:1.6}
+header{padding:22px 24px 8px;max-width:1180px;margin:0 auto}
+h1{margin:0;font-size:28px;font-weight:900;letter-spacing:.04em}
+h1 span{color:var(--red)}
+.sub{color:var(--muted);margin:2px 0 0}
+nav{max-width:1180px;margin:10px auto 0;padding:0 24px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+nav button{border:0;background:none;padding:10px 16px;font:inherit;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+nav button.on{color:var(--ink);border-color:var(--red)}
+main{max-width:1180px;margin:0 auto;padding:18px 24px 60px}
+section{display:none}
+section.on{display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.panel h2{margin:0 0 10px;font-size:18px}
+.panel h3{margin:14px 0 6px;font-size:15px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+label.f{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:3px}
+input[type=number],select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;min-width:90px}
+button.b{font:inherit;font-weight:500;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+button.b:hover{border-color:#bbb}
+button.p{background:var(--red);color:#fff;border-color:var(--red)}
+button.p:hover{filter:brightness(1.05)}
+button:disabled{opacity:.45;cursor:default}
+.note{font-size:13px;color:var(--muted)}
+.warn{color:var(--red);font-size:13px}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right;font-variant-numeric:tabular-nums}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t th{color:var(--muted);font-weight:500;background:#faf7f0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+/* cards */
+.card{display:inline-flex;flex-direction:column;justify-content:space-between;width:38px;height:54px;border-radius:5px;background:#fff;border:1px solid #cfc8b8;padding:2px 4px;margin:2px;font-weight:700;font-size:14px;line-height:1;box-shadow:0 1px 1px rgba(0,0,0,.12);vertical-align:top;position:relative}
+.card .s{font-size:18px;align-self:flex-end}
+.card.r{color:var(--red)} .card.k{color:var(--black)}
+.card.hl{outline:3px solid var(--gold);outline-offset:1px}
+.card.back{background:repeating-linear-gradient(45deg,#8a2a27 0 4px,#a83a36 4px 8px);border-color:#6d201e}
+.card .pt{position:absolute;left:3px;bottom:2px;font-size:10px;font-weight:500;color:var(--muted)}
+.felt{background:radial-gradient(ellipse at center,var(--felt) 0%,var(--felt2) 100%);border-radius:14px;padding:14px;color:#eef5f0}
+.felt .lbl{font-size:13px;opacity:.85;margin-bottom:4px}
+.seat{background:rgba(255,255,255,.07);border-radius:10px;padding:8px 10px;margin-top:10px}
+.seat.cur{background:rgba(217,164,65,.22);box-shadow:inset 0 0 0 2px var(--gold)}
+.seat .hd{display:flex;justify-content:space-between;font-size:14px}
+.seat .sc{font-weight:900;color:#ffd98a}
+.cap{display:flex;flex-wrap:wrap;transform:scale(.8);transform-origin:left top;max-height:60px;overflow:hidden}
+.log{max-height:360px;overflow:auto;font-size:13.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.log div{padding:3px 0;border-bottom:1px dashed #eee}
+.mini{display:inline-block;padding:0 4px;border-radius:4px;background:#f2eee4;font-weight:700}
+.mini.r{color:var(--red)}
+.formula{font-family:"Cambria Math","Times New Roman",serif;background:#faf7f0;border-left:3px solid var(--red);padding:8px 12px;border-radius:4px;margin:8px 0;font-size:16px;overflow-x:auto}
+.bar{height:12px;background:var(--red);border-radius:3px;display:inline-block;vertical-align:middle}
+.kpi{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
+.kpi div{background:#faf7f0;border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:130px}
+.kpi b{display:block;font-size:22px;font-weight:900}
+.kpi span{font-size:12px;color:var(--muted)}
+.prog{height:6px;background:#eee;border-radius:3px;overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;width:0;background:var(--red);transition:width .1s}
+svg text{font-family:"Noto Sans TC",sans-serif}
+#scoreGrid input{width:52px;min-width:0;padding:4px;text-align:center}
+#scoreGrid td,#scoreGrid th{text-align:center;padding:4px}
+#scoreGrid input.nz{background:#fdecea;border-color:#e9a8a4;font-weight:700}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:#f2eee4;color:var(--muted);margin-left:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>撿<span>紅</span>點 模擬器</h1>
+  <p class="sub">數學獨立研究工具：逐步對局、大量模擬、排列組合與機率計算</p>
+</header>
+<nav id="tabs">
+  <button data-t="rules" class="on">① 規則設定</button>
+  <button data-t="play">② 逐步對局</button>
+  <button data-t="sim">③ 大量模擬</button>
+  <button data-t="calc">④ 排列組合與機率</button>
+</nav>
+<main>
+
+<!-- ============ 規則 ============ -->
+<section id="rules" class="on">
+  <div class="panel">
+    <h2>遊戲設定</h2>
+    <div class="row">
+      <label class="f">玩家人數
+        <select id="rPlayers"><option>2</option><option>3</option><option selected>4</option></select></label>
+      <label class="f">每人手牌張數<input type="number" id="rHand" value="6" min="1" max="20"></label>
+      <label class="f">桌面翻開張數<input type="number" id="rTable" value="4" min="0" max="12"></label>
+      <button class="b" id="rDefault">依人數套用常見張數</button>
+    </div>
+    <p class="note" id="rCheck"></p>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <h2>遊戲規則（本模擬器採用）</h2>
+      <ol style="margin:0;padding-left:20px">
+        <li>一副 52 張撲克牌，洗牌後每人發手牌，再翻開幾張放在桌面，其餘為牌堆。</li>
+        <li>輪到自己時：<b>先出一張手牌</b>，若能和桌面某張牌「配對」就把兩張收走；不能配對就把這張牌放到桌面。</li>
+        <li>接著<b>從牌堆翻一張</b>，同樣可以和桌面配對收走，不能配對就留在桌面。</li>
+        <li>配對方式：A–9 兩張點數<b>加起來是 10</b>（A+9、2+8、3+7、4+6、5+5）；10、J、Q、K 要<b>同點數</b>才能配對。</li>
+        <li>所有人手牌出完即結束，依下方「計分設定」計算自己收到的牌的分數，分數最高者獲勝。</li>
+      </ol>
+      <p class="note">常見人數張數：2 人每人 12 張、3 人每人 8 張、4 人每人 6 張，桌面 4 張。各地規則略有不同，你可以在上方自行調整。</p>
+    </div>
+    <div class="panel">
+      <h2>目前計分摘要 <span class="pill" id="totalPts"></span></h2>
+      <table class="t" id="ptTable"></table>
+      <p class="note">本班預設：紅色 A 20 分；紅色 2～9 依點數；紅色 10、J、Q、K 10 分；黑色牌 0 分。</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>計分設定</h2>
+    <div class="row" style="margin-bottom:6px">
+      <span class="note">快速套用：</span>
+      <button class="b" data-preset="class">本班預設（紅 9＝9 分）</button>
+      <button class="b" data-preset="common">常見版本（紅 9＝10 分）</button>
+      <button class="b" data-preset="face">紅牌都等於點數</button>
+      <button class="b" data-preset="zero">全部歸零</button>
+    </div>
+    <h3>批次設定</h3>
+    <div class="row">
+      <div class="f">花色
+        <div style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px">
+          <label><input type="checkbox" class="bSuit" value="S">♠</label>
+          <label style="color:var(--red)"><input type="checkbox" class="bSuit" value="H" checked>♥</label>
+          <label style="color:var(--red)"><input type="checkbox" class="bSuit" value="D" checked>♦</label>
+          <label><input type="checkbox" class="bSuit" value="C">♣</label>
+          <button class="b" style="padding:2px 8px" data-sel="HD">紅色</button>
+          <button class="b" style="padding:2px 8px" data-sel="SC">黑色</button>
+          <button class="b" style="padding:2px 8px" data-sel="SHDC">全部</button>
+        </div></div>
+      <label class="f">點數從<select id="bFrom"></select></label>
+      <label class="f">到<select id="bTo"></select></label>
+      <label class="f">分數方式
+        <select id="bMode"><option value="fixed">固定分數</option><option value="face">等於點數（A=1、J=11、Q=12、K=13）</option><option value="facex">點數 × 倍數</option></select></label>
+      <label class="f" id="bValBox">分數 / 倍數<input type="number" id="bVal" value="10" step="any"></label>
+      <button class="b p" id="bApply">套用到選取的牌</button>
+    </div>
+    <p class="note" id="bMsg">例：勾選 ♥♦、點數 10 到 K、固定分數 10 →「紅色 10～K 每張 10 分」。</p>
+    <h3>逐張設定 <span class="note">（直接在格子裡改數字也可以，可輸入負數或小數）</span></h3>
+    <div style="overflow-x:auto"><table class="t" id="scoreGrid"></table></div>
+  </div>
+</section>
+
+<!-- ============ 逐步對局 ============ -->
+<section id="play">
+  <div class="panel">
+    <div class="row">
+      <label class="f">隨機種子（同一個種子＝同一副牌）<input type="number" id="pSeed" value="2026"></label>
+      <div id="pStrats" class="row"></div>
+      <button class="b p" id="pNew">重新發牌</button>
+      <button class="b" id="pStep">下一步 ▶</button>
+      <button class="b" id="pAuto">自動播放</button>
+      <button class="b" id="pEnd">直接打完</button>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="pShow" checked> 公開所有手牌</label>
+    </div>
+    <p class="note">策略說明：<b>隨機型</b>＝隨便出一張；<b>貪心型</b>＝每次都收分數最高的組合，不能收就丟分數最低的牌；<b>防守型</b>＝跟貪心型一樣收牌，但丟牌時會挑「對手最難拿去配對」的牌。</p>
+  </div>
+  <div class="grid2">
+    <div class="felt" id="board"></div>
+    <div>
+      <div class="panel"><h2>對局紀錄</h2><div class="log" id="log"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 大量模擬 ============ -->
+<section id="sim">
+  <div class="panel">
+    <h2>蒙地卡羅模擬</h2>
+    <h3>1. 牌局來源</h3>
+    <div class="row" style="margin-bottom:6px">
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="radio" name="sMode" value="stream" checked> 連續洗牌：一個種子產生一整串不同的牌</label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="radio" name="sMode" value="sample"> 隨機挑選 N 種牌型：每個種子＝一副固定的牌</label>
+    </div>
+    <div class="row" id="modeStream">
+      <label class="f">模擬局數
+        <select id="sN"><option>100</option><option>1000</option><option selected>10000</option><option>50000</option><option>100000</option></select></label>
+      <label class="f">隨機種子<input type="number" id="sSeed" value="1"></label>
+      <p class="note" style="margin:0;max-width:520px">第 1 局的牌＝逐步對局用同一個種子的牌，第 2 局以後接著洗出新的牌。同一個種子、同樣局數，每次都會得到同一串牌，換策略也不會改變牌。</p>
+    </div>
+    <div id="modeSample" style="display:none">
+      <div class="row">
+        <label class="f">挑選範圍
+          <select id="spRange"><option value="range" selected>指定範圍</option><option value="all">全部種子（0～4,294,967,295）</option></select></label>
+        <label class="f" id="spFromBox">種子從<input type="number" id="spFrom" value="1" min="0" max="4294967295"></label>
+        <label class="f" id="spToBox">到<input type="number" id="spTo" value="100000" min="0" max="4294967295"></label>
+        <label class="f">挑幾種牌型 N<input type="number" id="spN" value="200" min="1" max="100000"></label>
+        <label class="f">每副牌打幾次 M<input type="number" id="spM" value="20" min="1" max="1000"></label>
+        <label class="f">挑選用的種子<input type="number" id="spPick" value="1"></label>
+      </div>
+      <p class="note" id="spInfo"></p>
+    </div>
+    <h3>2. 策略組合 <span class="note">（每一組都打同一批牌，最多 4 組，方便公平比較）</span></h3>
+    <div id="sGroups"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="b" id="sAddGroup">＋ 新增策略組</button>
+      <button class="b p" id="sRun">開始模擬</button>
+      <button class="b" id="sCopy" disabled>複製結果 (CSV)</button>
+      <button class="b" id="sCopyAll" disabled>複製每局分數 (CSV)</button>
+    </div>
+    <div class="prog"><i id="sProg"></i></div>
+    <p class="note">提示：一組裡所有玩家設成同一種策略，可研究「座位順序有沒有優勢」；再新增一組只換其中一位的策略，就能在同一批牌上比較策略好壞。</p>
+  </div>
+  <div id="sOut"></div>
+</section>
+
+<!-- ============ 計算器 ============ -->
+<section id="calc">
+  <div class="grid2">
+    <div class="panel">
+      <h2>組合數 C 與排列數 P</h2>
+      <div class="row">
+        <label class="f">n（總數）<input type="number" id="cN" value="52" min="0" max="200"></label>
+        <label class="f">k（取出）<input type="number" id="cK" value="6" min="0" max="200"></label>
+      </div>
+      <div id="cOut"></div>
+    </div>
+    <div class="panel">
+      <h2>起手牌的紅點期望值</h2>
+      <div class="row">
+        <label class="f">手牌張數 h<input type="number" id="eH" value="6" min="1" max="52"></label>
+      </div>
+      <div id="eOut"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>抽到特定牌的機率（超幾何分布）</h2>
+    <div class="row">
+      <label class="f">想研究的牌
+        <select id="hPreset">
+          <option value="2">紅色 A（2 張）</option>
+          <option value="26">紅色牌（26 張）</option>
+          <option value="16">紅色 2～9（16 張）</option>
+          <option value="8">紅色 10～K（8 張）</option>
+          <option value="4">某一個點數，例如所有 K（4 張）</option>
+          <option value="13">紅心（13 張）</option>
+          <option value="custom">自訂</option>
+        </select></label>
+      <label class="f">牌的總數 N<input type="number" id="hN" value="52" min="1" max="52"></label>
+      <label class="f">特定牌張數 K<input type="number" id="hK" value="2" min="0" max="52"></label>
+      <label class="f">抽出張數 n<input type="number" id="hn" value="6" min="0" max="52"></label>
+    </div>
+    <div id="hOut"></div>
+  </div>
+
+  <div class="panel">
+    <h2>第一手就能配對的機率</h2>
+    <div class="row">
+      <label class="f">桌面翻開張數 t<input type="number" id="mT" value="4" min="0" max="20"></label>
+    </div>
+    <p class="note">假設：我手上拿著某一張牌，只看這張牌，其他 51 張都還沒看過。桌面翻開 t 張，至少有一張能跟它配對的機率是多少？</p>
+    <div id="mOut"></div>
+  </div>
+</section>
+
+</main>
+
+<script>
+/* ---------- 基本工具 ---------- */
+const SUITS=['S','H','D','C'];
+const SYM={S:'♠',H:'♥',D:'♦',C:'♣'};
+const RT=r=>({1:'A',11:'J',12:'Q',13:'K'})[r]||String(r);
+const isRed=c=>c.s==='H'||c.s==='D';
+const STRATS={random:'隨機型',greedy:'貪心型',smart:'防守型'};
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+const $=id=>document.getElementById(id);
+
+/* 計分表：SCORE['H9'] = 9 ... */
+const PRESETS={
+  class:(s,r)=>s==='H'||s==='D'?(r===1?20:r<=9?r:10):0,
+  common:(s,r)=>s==='H'||s==='D'?(r===1?20:r<=8?r:10):0,
+  face:(s,r)=>s==='H'||s==='D'?r:0,
+  zero:()=>0
+};
+let SCORE={};
+function applyPreset(name){for(const s of SUITS)for(let r=1;r<=13;r++)SCORE[s+r]=PRESETS[name](s,r);}
+applyPreset('class');
+function getRules(){
+  return{players:+$('rPlayers').value,hand:+$('rHand').value,table:+$('rTable').value,score:{...SCORE}};
+}
+function pts(c,R){return R.score[c.id]||0;}
+const n2=v=>Math.round(v*100)/100;
+function canMatch(a,b){return a.r>=10?a.r===b.r:a.r+b.r===10;}
+function partnerRanks(r){return r>=10?[r]:[10-r];}
+function deck(){const d=[];for(const s of SUITS)for(let r=1;r<=13;r++)d.push({s,r,id:s+r});return d;}
+function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function totalPts(R){return deck().reduce((s,c)=>s+pts(c,R),0);}
+function validRules(R){return 2*R.players*R.hand+R.table<=52 && R.hand>0;}
+
+/* ---------- 遊戲引擎 ---------- */
+function mix(seed,rep){let h=(seed>>>0)^Math.imul((rep+1)>>>0,0x9E3779B9);h=Math.imul(h^h>>>16,0x85EBCA6B);h=Math.imul(h^h>>>13,0xC2B2AE35);return(h^h>>>16)>>>0;}
+function dealDeck(rng){return shuffle(deck(),rng);}
+function newGame(R,rng,strats){return newGameFromDeck(R,dealDeck(rng),strats);}
+function newGameFromDeck(R,d0,strats){
+  const d=d0.slice();
+  const G={hands:[],table:[],stock:[],cap:[],turn:0,strats,log:[],startRed:[],matches:[],plays:[]};
+  for(let p=0;p<R.players;p++){G.hands.push(d.splice(0,R.hand));G.cap.push([]);G.matches.push(0);G.plays.push(0);}
+  G.table=d.splice(0,R.table);
+  G.stock=d;
+  G.startRed=G.hands.map(h=>h.reduce((s,c)=>s+pts(c,R),0));
+  return G;
+}
+function unseenPartners(card,G,p){
+  // 對手可能拿來配對的牌：不在桌上、不在已收牌堆、不在自己手上
+  const known=new Set();
+  G.table.forEach(c=>known.add(c.id));G.cap.forEach(a=>a.forEach(c=>known.add(c.id)));G.hands[p].forEach(c=>known.add(c.id));
+  let n=0;for(const c of deck()){if(c.id!==card.id&&!known.has(c.id)&&canMatch(card,c))n++;}
+  return n;
+}
+function chooseHand(strat,G,p,R,rng){
+  const hand=G.hands[p],table=G.table;
+  if(strat==='random'){
+    const hi=Math.floor(rng()*hand.length);
+    const ms=[];table.forEach((t,i)=>{if(canMatch(hand[hi],t))ms.push(i);});
+    return{hi,ti:ms.length?ms[Math.floor(rng()*ms.length)]:-1};
+  }
+  let best=null;
+  hand.forEach((h,hi)=>table.forEach((t,ti)=>{
+    if(canMatch(h,t)){const v=pts(h,R)+pts(t,R);if(!best||v>best.v)best={hi,ti,v};}
+  }));
+  if(best&&best.v>=0)return best;
+  // 無法配對：丟牌
+  let pick=0,score=Infinity;
+  hand.forEach((h,hi)=>{
+    let s=pts(h,R)*100;
+    if(strat==='smart')s+=unseenPartners(h,G,p)*10; // 越少人能配越安全
+    s+=rng()*0.5;
+    if(s<score){score=s;pick=hi;}
+  });
+  return{hi:pick,ti:-1};
+}
+function chooseFlip(strat,card,G,R,rng){
+  const ms=[];G.table.forEach((t,i)=>{if(canMatch(card,t))ms.push(i);});
+  if(!ms.length)return -1;
+  if(strat==='random')return ms[Math.floor(rng()*ms.length)];
+  return ms.reduce((a,b)=>pts(G.table[b],R)>pts(G.table[a],R)?b:a);
+}
+function playTurn(G,R,rng){
+  const p=G.turn%R.players,strat=G.strats[p];
+  const ch=chooseHand(strat,G,p,R,rng);
+  const card=G.hands[p].splice(ch.hi,1)[0];
+  const ev={p,played:card,took:null,flipped:null,flipTook:null};
+  G.plays[p]++;
+  if(ch.ti>=0){const t=G.table.splice(ch.ti,1)[0];G.cap[p].push(card,t);ev.took=t;G.matches[p]++;}
+  else G.table.push(card);
+  if(G.stock.length){
+    const f=G.stock.pop();ev.flipped=f;
+    const ti=chooseFlip(strat,f,G,R,rng);
+    if(ti>=0){const t=G.table.splice(ti,1)[0];G.cap[p].push(f,t);ev.flipTook=t;}
+    else G.table.push(f);
+  }
+  G.turn++;G.log.push(ev);return ev;
+}
+const isOver=G=>G.hands.every(h=>h.length===0);
+const scoreOf=(G,p,R)=>G.cap[p].reduce((s,c)=>s+pts(c,R),0);
+
+/* ---------- 規則頁 ---------- */
+const DEF={2:12,3:8,4:6};
+function refreshRules(){
+  const R=getRules();
+  const need=2*R.players*R.hand+R.table;
+  $('rCheck').innerHTML=validRules(R)
+    ?`需要的牌：手牌 ${R.players}×${R.hand} ＋ 桌面 ${R.table} ＋ 翻牌 ${R.players}×${R.hand} ＝ ${need} 張（共 52 張）✔`
+    :`<span class="warn">張數不夠：需要 ${need} 張，超過 52 張。請減少手牌或桌面張數。</span>`;
+  $('totalPts').textContent='全副總分 '+n2(totalPts(R))+' 分';
+  const NAME={S:'♠ 黑桃',H:'♥ 紅心',D:'♦ 方塊',C:'♣ 梅花'};
+  let rows='';
+  for(const s of SUITS){
+    let sum=0,cnt=0;for(let r=1;r<=13;r++){const v=SCORE[s+r]||0;sum+=v;if(v)cnt++;}
+    rows+=`<tr><td>${NAME[s]}</td><td>${cnt} 張</td><td>${n2(sum)}</td></tr>`;
+  }
+  const allCnt=Object.values(SCORE).filter(v=>v).length;
+  $('ptTable').innerHTML='<tr><th>花色</th><th>有分數的牌</th><th>小計</th></tr>'+rows+
+    `<tr><td><b>合計</b></td><td>${allCnt} 張</td><td><b>${n2(totalPts(R))}</b></td></tr>`;
+  updateGridTotals();
+  buildStratSelectors();
+  $('eH').value=R.hand;$('hn').value=R.hand;$('mT').value=R.table;
+  renderCalc();
+}
+['rPlayers','rHand','rTable'].forEach(id=>$(id).addEventListener('input',refreshRules));
+
+/* ---------- 計分設定 ---------- */
+function buildGrid(){
+  let h='<tr><th>花色</th>'+[...Array(13)].map((_,i)=>`<th>${RT(i+1)}</th>`).join('')+'<th>小計</th></tr>';
+  for(const s of SUITS){
+    h+=`<tr><th style="color:${s==='H'||s==='D'?'var(--red)':'var(--ink)'};font-size:18px">${SYM[s]}</th>`;
+    for(let r=1;r<=13;r++)h+=`<td><input type="number" step="any" data-id="${s+r}" value="${SCORE[s+r]}" class="${SCORE[s+r]?'nz':''}"></td>`;
+    h+=`<td><b id="gt${s}"></b></td></tr>`;
+  }
+  h+='<tr><th>小計</th>'+[...Array(13)].map((_,i)=>`<td><b id="gr${i+1}"></b></td>`).join('')+'<td><b id="gtAll" style="color:var(--red)"></b></td></tr>';
+  $('scoreGrid').innerHTML=h;
+  $('scoreGrid').querySelectorAll('input').forEach(inp=>inp.addEventListener('input',()=>{
+    const v=parseFloat(inp.value);SCORE[inp.dataset.id]=isNaN(v)?0:v;inp.classList.toggle('nz',!!SCORE[inp.dataset.id]);
+    PG=null;refreshRules();
+  }));
+  updateGridTotals();
+}
+function updateGridTotals(){
+  if(!$('gtAll'))return;
+  let all=0;
+  for(const s of SUITS){let t=0;for(let r=1;r<=13;r++)t+=SCORE[s+r]||0;$('gt'+s).textContent=n2(t);all+=t;}
+  for(let r=1;r<=13;r++){let t=0;for(const s of SUITS)t+=SCORE[s+r]||0;$('gr'+r).textContent=n2(t);}
+  $('gtAll').textContent=n2(all);
+}
+function scoreChanged(msg){buildGrid();PG=null;refreshRules();if(msg)$('bMsg').textContent=msg;}
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{applyPreset(b.dataset.preset);scoreChanged('已套用：'+b.textContent);});
+document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.bSuit').forEach(c=>c.checked=b.dataset.sel.includes(c.value));});
+for(const id of ['bFrom','bTo'])for(let r=1;r<=13;r++){const o=document.createElement('option');o.value=r;o.textContent=RT(r);$(id).appendChild(o);}
+$('bTo').value=13;
+$('bApply').onclick=()=>{
+  const suits=[...document.querySelectorAll('.bSuit:checked')].map(c=>c.value);
+  let a=+$('bFrom').value,b=+$('bTo').value;if(a>b)[a,b]=[b,a];
+  const mode=$('bMode').value,v=parseFloat($('bVal').value)||0;
+  if(!suits.length){$('bMsg').textContent='請至少勾選一種花色。';return;}
+  for(const s of suits)for(let r=a;r<=b;r++)SCORE[s+r]=mode==='fixed'?v:mode==='face'?r:n2(r*v);
+  const desc=mode==='fixed'?`每張 ${v} 分`:mode==='face'?'等於點數':`點數 × ${v}`;
+  scoreChanged(`已設定：${suits.map(s=>SYM[s]).join('')} ${RT(a)}～${RT(b)}，${desc}（共 ${suits.length*(b-a+1)} 張）`);
+};
+$('bMode').onchange=()=>{$('bValBox').style.display=$('bMode').value==='face'?'none':'';};
+$('rPlayers').addEventListener('change',()=>{$('rHand').value=DEF[$('rPlayers').value];refreshRules();});
+$('rDefault').onclick=()=>{$('rHand').value=DEF[$('rPlayers').value];$('rTable').value=4;refreshRules();};
+
+function buildStratSelectors(){
+  const R=getRules();
+  readGroups();buildGroups();updSimUI();
+  for(const box of ['pStrats']){
+    const old=[...$(box).querySelectorAll('select')].map(s=>s.value);
+    $(box).innerHTML='';
+    for(let p=0;p<R.players;p++){
+      const l=document.createElement('label');l.className='f';l.textContent=`玩家 ${p+1}${p===0?'（先手）':''}`;
+      const s=document.createElement('select');
+      for(const k in STRATS){const o=document.createElement('option');o.value=k;o.textContent=STRATS[k];s.appendChild(o);}
+      s.value=old[p]||'greedy';l.appendChild(s);$(box).appendChild(l);
+    }
+  }
+}
+const getStrats=box=>[...$(box).querySelectorAll('select')].map(s=>s.value);
+
+/* ---------- 卡牌畫面 ---------- */
+function cardHTML(c,R,hl,back){
+  if(back)return '<span class="card back"></span>';
+  const p=pts(c,R);
+  return `<span class="card ${isRed(c)?'r':'k'} ${hl?'hl':''}"><span>${RT(c.r)}</span><span class="s">${SYM[c.s]}</span>${p?`<span class="pt">${p}</span>`:''}</span>`;
+}
+const mini=c=>`<span class="mini ${isRed(c)?'r':''}">${SYM[c.s]}${RT(c.r)}</span>`;
+
+/* ---------- 逐步對局 ---------- */
+let PG=null,PR=null,Prng=null,autoTimer=null,lastEv=null;
+let PREP=0;
+function newPlay(rep){
+  stopAuto();PREP=rep||0;
+  PR=getRules();
+  if(!validRules(PR)){$('board').innerHTML='<p>規則張數不正確，請回到「規則設定」調整。</p>';return;}
+  const seed=(+$('pSeed').value||0)>>>0;
+  PG=newGame(PR,mulberry32(seed),getStrats('pStrats'));lastEv=null;
+  Prng=mulberry32(mix(seed,PREP));
+  $('log').innerHTML=PREP?`<div class="note">重播：種子 ${seed}・第 ${PREP+1} 次</div>`:'';renderBoard();
+}
+function stepPlay(){
+  if(!PG||isOver(PG)){stopAuto();return;}
+  const ev=playTurn(PG,PR,Prng);lastEv=ev;
+  const n=PG.turn;
+  let s=`<b>第 ${n} 步・玩家 ${ev.p+1}</b>：出 ${mini(ev.played)} `;
+  s+=ev.took?`→ 配對 ${mini(ev.took)}，收走 <b>${pts(ev.played,PR)+pts(ev.took,PR)}</b> 分`:'→ 無法配對，放到桌面';
+  if(ev.flipped){s+=`；翻牌 ${mini(ev.flipped)} `;s+=ev.flipTook?`→ 配對 ${mini(ev.flipTook)}，收走 <b>${pts(ev.flipped,PR)+pts(ev.flipTook,PR)}</b> 分`:'→ 留在桌面';}
+  const d=document.createElement('div');d.innerHTML=s;$('log').appendChild(d);$('log').scrollTop=1e9;
+  if(isOver(PG)){
+    stopAuto();
+    const sc=PG.cap.map((_,p)=>scoreOf(PG,p,PR));const mx=Math.max(...sc);
+    const w=sc.map((v,i)=>v===mx?`玩家 ${i+1}`:null).filter(Boolean).join('、');
+    const left=PG.table.reduce((s,c)=>s+pts(c,PR),0);
+    const e=document.createElement('div');e.innerHTML=`<b style="color:var(--red)">遊戲結束！</b> 分數：${sc.map((v,i)=>`P${i+1}=${v}`).join('，')}；桌面剩下 ${left} 分沒人收。獲勝：${w}`;
+    $('log').appendChild(e);$('log').scrollTop=1e9;
+  }
+  renderBoard();
+}
+function renderBoard(){
+  const G=PG,R=PR;if(!G)return;
+  const show=$('pShow').checked;
+  const hl=new Set();if(lastEv){[lastEv.played,lastEv.took,lastEv.flipped,lastEv.flipTook].forEach(c=>c&&hl.add(c.id));}
+  const cur=isOver(G)?-1:G.turn%R.players;
+  let h=`<div class="lbl">桌面（${G.table.length} 張）・牌堆剩 ${G.stock.length} 張</div><div>${G.table.map(c=>cardHTML(c,R,hl.has(c.id))).join('')||'<span class="note" style="color:#cfe">（空）</span>'}</div>`;
+  if(lastEv){h+=`<div class="lbl" style="margin-top:8px">上一步收走：${[lastEv.took&&lastEv.played,lastEv.took,lastEv.flipTook&&lastEv.flipped,lastEv.flipTook].filter(Boolean).map(c=>cardHTML(c,R,true)).join('')||'無'}</div>`;}
+  for(let p=0;p<R.players;p++){
+    const vis=show||p===0;
+    h+=`<div class="seat ${p===cur?'cur':''}"><div class="hd"><span>玩家 ${p+1}・${STRATS[G.strats[p]]}${p===cur?' ← 輪到他':''}</span><span>收牌 ${G.cap[p].length} 張　<span class="sc">${scoreOf(G,p,R)} 分</span></span></div>
+    <div>${G.hands[p].map(c=>cardHTML(c,R,false,!vis)).join('')}</div>
+    <div class="cap">${G.cap[p].filter(c=>pts(c,R)>0).map(c=>cardHTML(c,R)).join('')}</div></div>`;
+  }
+  $('board').innerHTML=h;
+  $('pStep').disabled=isOver(G);$('pEnd').disabled=isOver(G);$('pAuto').disabled=isOver(G);
+}
+function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null;}$('pAuto').textContent='自動播放';}
+$('pNew').onclick=()=>newPlay(0);$('pStep').onclick=stepPlay;
+$('pAuto').onclick=()=>{if(autoTimer){stopAuto();return;}autoTimer=setInterval(stepPlay,700);$('pAuto').textContent='暫停';};
+$('pEnd').onclick=()=>{stopAuto();while(PG&&!isOver(PG))stepPlay();};
+$('pShow').onchange=renderBoard;
+
+/* ---------- 大量模擬 ---------- */
+let simCSV='',SIM=null,detailSort={key:'seed',dir:1};
+const GL='ABCD';
+let groupState=[['greedy','greedy','greedy','greedy']];
+function readGroups(){
+  const rows=[...$('sGroups').querySelectorAll('.grp')];
+  if(rows.length)groupState=rows.map(r=>[...r.querySelectorAll('select')].map(s=>s.value));
+}
+function buildGroups(){
+  const P=getRules().players;
+  $('sGroups').innerHTML='';
+  groupState.forEach((g,gi)=>{
+    const row=document.createElement('div');row.className='row grp';row.style.margin='4px 0';
+    const t=document.createElement('b');t.textContent='組 '+GL[gi];t.style.cssText='min-width:44px;align-self:center';row.appendChild(t);
+    for(let p=0;p<P;p++){
+      const l=document.createElement('label');l.className='f';l.textContent=`玩家 ${p+1}${p===0?'（先手）':''}`;
+      const s=document.createElement('select');
+      for(const k in STRATS){const o=document.createElement('option');o.value=k;o.textContent=STRATS[k];s.appendChild(o);}
+      s.value=g[p]||'greedy';s.onchange=updSimUI;l.appendChild(s);row.appendChild(l);
+    }
+    if(groupState.length>1){
+      const x=document.createElement('button');x.className='b';x.textContent='刪除';x.style.alignSelf='flex-end';
+      x.onclick=()=>{readGroups();groupState.splice(gi,1);buildGroups();updSimUI();};row.appendChild(x);
+    }
+    $('sGroups').appendChild(row);
+  });
+  $('sAddGroup').disabled=groupState.length>=4;
+}
+function getGroups(){readGroups();const P=getRules().players;return groupState.map(g=>Array.from({length:P},(_,p)=>g[p]||'greedy'));}
+$('sAddGroup').onclick=()=>{readGroups();if(groupState.length<4){groupState.push([...groupState[groupState.length-1]]);buildGroups();updSimUI();}};
+
+const simMode=()=>document.querySelector('input[name=sMode]:checked').value;
+function spRangeVals(){
+  if($('spRange').value==='all')return{lo:0,hi:4294967295};
+  let lo=Math.min(4294967295,Math.max(0,Math.floor(+$('spFrom').value||0))),hi=Math.min(4294967295,Math.max(0,Math.floor(+$('spTo').value||0)));
+  if(lo>hi)[lo,hi]=[hi,lo];return{lo,hi};
+}
+function updSimUI(){
+  const m=simMode();
+  $('modeStream').style.display=m==='stream'?'':'none';$('modeSample').style.display=m==='sample'?'':'none';
+  const all=$('spRange').value==='all';$('spFromBox').style.display=all?'none':'';$('spToBox').style.display=all?'none':'';
+  const {lo,hi}=spRangeVals(),size=hi-lo+1,N=Math.max(1,Math.floor(+$('spN').value||1)),M=Math.max(1,Math.floor(+$('spM').value||1)),G=getGroups().length;
+  const k=Math.min(N,size),tot=k*M*G;
+  $('spInfo').innerHTML=`範圍內共 ${size.toLocaleString()} 個種子；會從中<b>不重複地</b>隨機挑出 ${k.toLocaleString()} 個，每副牌打 ${M} 次 × ${G} 組策略，共 ${tot.toLocaleString()} 局。`+
+    (N>size?' <span class="warn">N 比範圍大，只會挑出範圍內全部的種子。</span>':'')+
+    (tot>2000000?' <span class="warn">局數很多，可能要跑好幾分鐘。</span>':'')+
+    '<br>「挑選用的種子」決定挑到哪些牌型：同一個號碼每次挑到同一批，換號碼就換一批。';
+}
+document.querySelectorAll('input[name=sMode]').forEach(r=>r.onchange=updSimUI);
+['spRange','spFrom','spTo','spN','spM'].forEach(id=>$(id).addEventListener('input',updSimUI));
+function pickSeeds(lo,hi,N,rng){
+  const size=hi-lo+1;N=Math.min(N,size);
+  if(N>size/2){
+    const a=Array.from({length:size},(_,i)=>lo+i);
+    for(let i=0;i<N;i++){const j=i+Math.floor(rng()*(size-i));[a[i],a[j]]=[a[j],a[i]];}
+    return a.slice(0,N);
+  }
+  const set=new Set(),out=[];
+  while(out.length<N){const v=lo+Math.floor(rng()*size);if(!set.has(v)){set.add(v);out.push(v);}}
+  return out;
+}
+function runSim(){
+  const R=getRules();
+  if(!validRules(R)){$('sOut').innerHTML='<div class="panel warn">規則張數不正確，請回到「規則設定」調整。</div>';return;}
+  const groups=getGroups(),Gn=groups.length,P=R.players,mode=simMode();
+  let D,M,seeds=null,streamRng=null,baseSeed=0;
+  if(mode==='stream'){D=+$('sN').value;M=1;baseSeed=(+$('sSeed').value||0)>>>0;streamRng=mulberry32(baseSeed);}
+  else{
+    const {lo,hi}=spRangeVals();M=Math.max(1,Math.floor(+$('spM').value||1));
+    seeds=pickSeeds(lo,hi,Math.max(1,Math.floor(+$('spN').value||1)),mulberry32((+$('spPick').value||0)>>>0));D=seeds.length;
+  }
+  const n=D*M;
+  const acc=groups.map(()=>({scores:Array.from({length:P},()=>new Float64Array(n)),wins:new Float64Array(P),startRed:new Float64Array(P),
+    matches:new Float64Array(P),plays:new Float64Array(P),leftSum:0,
+    perDeal:seeds?Array.from({length:P},()=>new Float64Array(D)):null,perDealWin:seeds?Array.from({length:P},()=>new Float64Array(D)):null}));
+  let d=0;
+  $('sRun').disabled=true;$('sCopy').disabled=true;$('sCopyAll').disabled=true;$('sProg').style.width='0';
+  function chunk(){
+    let work=0;
+    while(d<D&&work<3000){
+      const dk=mode==='stream'?dealDeck(streamRng):dealDeck(mulberry32(seeds[d]));
+      for(let r=0;r<M;r++){
+        const ps=mode==='stream'?mix((baseSeed+d)>>>0,0):mix(seeds[d],r);
+        for(let g=0;g<Gn;g++){
+          const A=acc[g],rng=mulberry32(ps),G=newGameFromDeck(R,dk,groups[g]);
+          while(!isOver(G))playTurn(G,R,rng);
+          const idx=d*M+r;let mx=-Infinity;const sc=[];
+          for(let p=0;p<P;p++){
+            const v=scoreOf(G,p,R);sc.push(v);A.scores[p][idx]=v;if(v>mx)mx=v;
+            A.startRed[p]+=G.startRed[p];A.matches[p]+=G.matches[p];A.plays[p]+=G.plays[p];
+            if(A.perDeal)A.perDeal[p][d]+=v/M;
+          }
+          const ws=sc.filter(v=>v===mx).length;
+          sc.forEach((v,p)=>{if(v===mx){A.wins[p]+=1/ws;if(A.perDealWin)A.perDealWin[p][d]+=1/ws/M;}});
+          A.leftSum+=G.table.reduce((s,c)=>s+pts(c,R),0);
+          work++;
+        }
+      }
+      d++;
+    }
+    $('sProg').style.width=(d/D*100)+'%';
+    if(d<D)setTimeout(chunk,0);
+    else{
+      $('sRun').disabled=false;$('sCopy').disabled=false;$('sCopyAll').disabled=false;
+      SIM={R,mode,groups,acc,n,D,M,seeds,baseSeed,pick:(+$('spPick').value||0)>>>0};detailSort={key:'seed',dir:1};
+      showSim(SIM);
+    }
+  }
+  chunk();
+}
+function stats(arr){
+  const n=arr.length;let s=0,mn=Infinity,mx=-Infinity;for(const v of arr){s+=v;if(v<mn)mn=v;if(v>mx)mx=v;}
+  const m=s/n;let q=0;for(const v of arr)q+=(v-m)**2;const sd=Math.sqrt(q/(n>1?n-1:1));
+  return{m,sd,mn,mx,ci:1.96*sd/Math.sqrt(n)};
+}
+const stratLine=g=>g.map(s=>STRATS[s].replace('型','')).join('／');
+function showSim(S){
+  const {R,groups,acc,n,D,M,seeds}=S,P=R.players,T=totalPts(R),Gn=groups.length;
+  const st=acc.map(A=>A.scores.map(stats));
+  const theo=R.hand*T/52;
+  const desc=seeds?`${D.toLocaleString()} 種牌型 × 每副 ${M} 次 ＝ 每組 ${n.toLocaleString()} 局`:`每組 ${n.toLocaleString()} 局`;
+  const src=seeds?`牌型：從${$('spRange').value==='all'?'全部種子':`種子 ${spRangeVals().lo.toLocaleString()}～${spRangeVals().hi.toLocaleString()}`}中隨機挑選（挑選用的種子 ${S.pick}）`:`牌型：連續洗牌，種子 ${S.baseSeed}`;
+  let h=`<div class="panel"><h2>結果摘要 <span class="pill">${desc}</span></h2><p class="note">${src}${Gn>1?'；所有策略組都打同一批牌。':''}</p>
+  <div class="kpi"><div><b>${theo.toFixed(2)}</b><span>起手紅點理論期望值（${R.hand}×${n2(T)}÷52）</span></div>
+  <div><b>${(acc[0].startRed.reduce((a,b)=>a+b,0)/n/P).toFixed(2)}</b><span>起手紅點模擬平均值</span></div></div>`;
+  simCSV=`${src}\n${desc}\n\n組,玩家,策略,平均分數,CI95,標準差,最低,最高,勝率,配對成功率\n`;
+  if(Gn>1){
+    h+=`<h3>策略組比較（平均分數 ± 95% 信賴區間／勝率）</h3><table class="t"><tr><th>玩家</th>${groups.map((g,gi)=>`<th>組 ${GL[gi]}<br><span class="note">${stratLine(g)}</span></th>`).join('')}</tr>`;
+    for(let p=0;p<P;p++){
+      h+=`<tr><td>玩家 ${p+1}${p===0?'（先手）':''}</td>`+groups.map((g,gi)=>`<td><b>${st[gi][p].m.toFixed(2)}</b> ±${st[gi][p].ci.toFixed(2)}<br><span class="note">${STRATS[g[p]]}・勝率 ${(acc[gi].wins[p]/n*100).toFixed(1)}%</span></td>`).join('')+'</tr>';
+    }
+    h+='</table><p class="note">同一位玩家在不同組的分數差距，如果明顯大於 ± 後面的數字，就代表策略真的有影響，不是運氣。</p>';
+  }
+  groups.forEach((g,gi)=>{
+    const A=acc[gi];
+    h+=`<h3>${Gn>1?`組 ${GL[gi]}　`:''}各玩家成績 <span class="pill">桌面平均剩 ${(A.leftSum/n).toFixed(2)} 分沒人收</span></h3>
+    <table class="t"><tr><th>玩家</th><th>策略</th><th>平均分數</th><th>95% 信賴區間</th><th>標準差</th><th>最低</th><th>最高</th><th>勝率</th><th>出牌配對成功率</th></tr>`;
+    for(let p=0;p<P;p++){
+      const s=st[gi][p],wr=A.wins[p]/n,mr=A.matches[p]/A.plays[p];
+      h+=`<tr><td>玩家 ${p+1}${p===0?'（先手）':''}</td><td>${STRATS[g[p]]}</td><td><b>${s.m.toFixed(2)}</b></td><td>±${s.ci.toFixed(2)}</td><td>${s.sd.toFixed(2)}</td><td>${n2(s.mn)}</td><td>${n2(s.mx)}</td><td>${(wr*100).toFixed(1)}%</td><td>${(mr*100).toFixed(1)}%</td></tr>`;
+      simCSV+=`${GL[gi]},${p+1},${STRATS[g[p]]},${s.m.toFixed(3)},${s.ci.toFixed(3)},${s.sd.toFixed(3)},${s.mn},${s.mx},${wr.toFixed(4)},${mr.toFixed(4)}\n`;
+    }
+    h+='</table>';
+  });
+  h+=`<p class="note">勝率中，平手時由同分者平分這一勝。若同一組所有人策略相同，公平的勝率應約為 ${(100/P).toFixed(1)}%。「95% 信賴區間」越小，代表模擬局數夠多、結果越可靠。</p></div>`;
+  h+='<div class="panel" id="winPanel"></div><div class="panel" id="extPanel"></div>';
+  const opts=[];groups.forEach((g,gi)=>g.forEach((s,p)=>opts.push(`<option value="${gi}-${p}">${Gn>1?`組 ${GL[gi]}・`:''}玩家 ${p+1}・${STRATS[s]}</option>`)));
+  h+=`<div class="panel"><h2>分數分布 <select id="hSeat" style="margin-left:8px">${opts.join('')}</select></h2><div id="hist"></div></div>`;
+  if(seeds){
+    h+=`<div class="panel"><h2>每種牌型的明細 <select id="dGroup" style="margin-left:8px">${groups.map((g,gi)=>`<option value="${gi}">組 ${GL[gi]}・${stratLine(g)}</option>`).join('')}</select></h2>
+    <p class="note">每一列是一副牌（一個種子），分數是這副牌打 ${M} 次的平均。點表頭可以排序，例如找出「先手最吃虧」或「分差最大」的牌型。按「重播」會到逐步對局，用同一個種子和這組策略重打一次（＝這副牌的第 1 次）。</p>
+    <div id="detail"></div></div>`;
+    simCSV+=`\n每種牌型明細（每副牌 ${M} 次的平均）\n種子,組,${Array.from({length:P},(_,p)=>`玩家${p+1}平均分`).join(',')},${Array.from({length:P},(_,p)=>`玩家${p+1}勝率`).join(',')},分差\n`;
+    groups.forEach((g,gi)=>{const A=acc[gi];seeds.forEach((sd,d)=>{
+      const v=A.perDeal.map(a=>a[d]);
+      simCSV+=`${sd},${GL[gi]},${v.map(x=>x.toFixed(3)).join(',')},${A.perDealWin.map(a=>a[d].toFixed(3)).join(',')},${(Math.max(...v)-Math.min(...v)).toFixed(3)}\n`;});});
+  }
+  $('sOut').innerHTML=h;
+  const draw=()=>{const [gi,p]=$('hSeat').value.split('-').map(Number);drawHist(acc[gi].scores[p],T,st[gi][p]);};
+  $('hSeat').onchange=draw;draw();
+  if(seeds){$('dGroup').onchange=renderDetail;renderDetail();}
+  initWinAnalysis();
+}
+function renderDetail(){
+  const S=SIM,gi=+$('dGroup').value,A=S.acc[gi],P=S.R.players,LIMIT=100;
+  const rows=S.seeds.map((sd,d)=>{const v=A.perDeal.map(a=>a[d]);return{seed:sd,v,w:A.perDealWin.map(a=>a[d]),spread:Math.max(...v)-Math.min(...v)};});
+  const k=detailSort.key,dir=detailSort.dir;
+  const val=r=>k==='seed'?r.seed:k==='spread'?r.spread:r.v[+k];
+  rows.sort((a,b)=>(val(a)-val(b))*dir);
+  const arrow=key=>detailSort.key===String(key)?(dir>0?' ▲':' ▼'):'';
+  let h=`<table class="t" id="dTable"><tr><th data-k="seed" style="cursor:pointer">種子${arrow('seed')}</th>`+
+    Array.from({length:P},(_,p)=>`<th data-k="${p}" style="cursor:pointer">玩家 ${p+1}${arrow(p)}</th>`).join('')+
+    `<th data-k="spread" style="cursor:pointer">分差（最高−最低）${arrow('spread')}</th><th></th></tr>`;
+  rows.slice(0,LIMIT).forEach(r=>{
+    const mx=Math.max(...r.v);
+    h+=`<tr><td>${r.seed}</td>`+r.v.map((x,p)=>`<td${x===mx?' style="color:var(--red);font-weight:700"':''}>${x.toFixed(S.M>1?1:0)}${S.M>1?`<br><span class="note">勝 ${(r.w[p]*100).toFixed(0)}%</span>`:''}</td>`).join('')+
+      `<td>${r.spread.toFixed(S.M>1?1:0)}</td><td><button class="b" style="padding:2px 10px" data-replay="${r.seed}">重播</button></td></tr>`;
+  });
+  h+='</table>';
+  if(rows.length>LIMIT)h+=`<p class="note">共 ${rows.length.toLocaleString()} 種牌型，依目前排序顯示前 ${LIMIT} 種。完整清單請用「複製結果 (CSV)」。</p>`;
+  $('detail').innerHTML=h;
+  $('detail').querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{
+    const key=th.dataset.k;
+    if(detailSort.key===key)detailSort.dir*=-1;else detailSort={key,dir:key==='seed'?1:-1};
+    renderDetail();
+  });
+  $('detail').querySelectorAll('[data-replay]').forEach(b=>b.onclick=()=>replaySeed(+b.dataset.replay,S.groups[gi]));
+}
+function replaySeed(seed,strats,rep){
+  $('pSeed').value=seed;
+  [...$('pStrats').querySelectorAll('select')].forEach((s,p)=>{if(strats[p])s.value=strats[p];});
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t==='play'));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='play'));
+  newPlay(rep||0);try{window.scrollTo(0,0);}catch(e){}
+}
+/* ---------- 致勝分分析 ---------- */
+function gameSeedInfo(S,i){
+  if(!S.seeds)return{label:`第 ${(i+1).toLocaleString()} 局`,seed:null,rep:0};
+  const d=Math.floor(i/S.M),r=i%S.M;
+  return{label:`種子 ${S.seeds[d]}${S.M>1?`・第 ${r+1} 次`:''}`,seed:S.seeds[d],rep:r};
+}
+function winData(S,gi,who){
+  const A=S.acc[gi],P=S.R.players,out=[];
+  for(let i=0;i<S.n;i++)for(let p=0;p<P;p++){
+    if(who!=='all'&&+who!==p)continue;
+    const own=A.scores[p][i];let opp=-Infinity;
+    for(let q=0;q<P;q++)if(q!==p&&A.scores[q][i]>opp)opp=A.scores[q][i];
+    out.push({own,opp,win:own>opp,tie:own===opp});
+  }
+  return out;
+}
+function initWinAnalysis(){
+  const S=SIM,P=S.R.players,Gn=S.groups.length;
+  const gsel=Gn>1?`<select id="wGroup" style="margin-left:8px">${S.groups.map((g,gi)=>`<option value="${gi}">組 ${GL[gi]}・${stratLine(g)}</option>`).join('')}</select>`:'';
+  $('winPanel').innerHTML=`<h2>致勝分分析 ${gsel}<select id="wWho" style="margin-left:8px"><option value="all">所有玩家合併</option>${Array.from({length:P},(_,p)=>`<option value="${p}">只看玩家 ${p+1}${p===0?'（先手）':''}</option>`).join('')}</select></h2><div id="winOut"></div>`;
+  $('extPanel').innerHTML=`<h2>最高分與最低分的牌局 <span class="note" id="extGroupNote"></span></h2><div id="extOut"></div>`;
+  if($('wGroup'))$('wGroup').onchange=renderWin;
+  $('wWho').onchange=renderWin;
+  renderWin();
+}
+function renderWin(){
+  const S=SIM,R=S.R,P=R.players,T=totalPts(R),gi=$('wGroup')?+$('wGroup').value:0,who=$('wWho').value;
+  const data=winData(S,gi,who);
+  const vals=Object.values(R.score),hasNeg=vals.some(v=>v<0),allInt=vals.every(v=>Number.isInteger(v));
+  // 模擬中的保證致勝分
+  let L=-Infinity;for(const d of data)if(!d.win&&d.own>L)L=d.own;
+  let G=Infinity,cntAbove=0;for(const d of data)if(d.own>L){cntAbove++;if(d.own<G)G=d.own;}
+  // 累積勝率門檻
+  const sorted=data.slice().sort((a,b)=>b.own-a.own);
+  const thr={0.9:null,0.95:null,0.99:null};let w=0,c=0;
+  for(let i=0;i<sorted.length;){
+    const s=sorted[i].own;while(i<sorted.length&&sorted[i].own===s){c++;if(sorted[i].win)w++;i++;}
+    for(const k in thr)if(w/c>=+k)thr[k]=s;
+  }
+  const theoTxt=hasNeg?'有設定負分牌，無法用「超過總分一半」推算。'
+    :allInt?`<b>${Math.floor(T/2)+1} 分</b>`:`<b>超過 ${n2(T/2)} 分</b>`;
+  let h=`<div class="kpi">
+    <div><b>${isFinite(G)?n2(G)+' 分':'尚未出現'}</b><span>模擬中的保證致勝分<br>（拿到這個分數以上，每一局都單獨第一）</span></div>
+    <div><b>${isFinite(L)?n2(L)+' 分':'—'}</b><span>模擬中「沒有單獨第一」的最高分</span></div>
+    <div><b>${cntAbove.toLocaleString()} 次</b><span>達到保證致勝分的次數<br>（越多越可信）</span></div>
+    <div>${theoTxt}<span>理論保證致勝分<br>（總分 ${n2(T)} 的一半再多一點）</span></div></div>`;
+  h+=`<p class="note">保證致勝分＝比「所有沒拿第一的局裡，最高的那個分數」再高一點的分數。平手不算贏。${cntAbove<30&&isFinite(G)?' <span class="warn">達到這個分數的次數很少，結論還不可靠，建議增加局數。</span>':''}<br>
+  理論值的道理：如果我拿到超過總分的一半，其他人全部加起來都比我少，所以一定贏。模擬值通常比理論值低很多，但模擬局數越多，越有機會碰到「高分卻沒贏」的局，模擬值可能會往上修正（不會超過理論值）。</p>
+  <p class="note">機率型門檻（分數 ≥ 這個值時的勝率）：勝率 ≥ 90%：<b>${thr[0.9]!=null?n2(thr[0.9])+' 分':'—'}</b>　勝率 ≥ 95%：<b>${thr[0.95]!=null?n2(thr[0.95])+' 分':'—'}</b>　勝率 ≥ 99%：<b>${thr[0.99]!=null?n2(thr[0.99])+' 分':'—'}</b></p>`;
+  // 分組表
+  let mn=Infinity,mx=-Infinity;for(const d of data){if(d.own<mn)mn=d.own;if(d.own>mx)mx=d.own;}
+  const bw=mx-mn>150?10:5,lo=Math.floor(mn/bw)*bw,nb=Math.floor((mx-lo)/bw)+1;
+  const B=Array.from({length:nb},()=>({c:0,w:0,t:0,opp:-Infinity}));
+  for(const d of data){const b=B[Math.min(nb-1,Math.floor((d.own-lo)/bw))];b.c++;if(d.win)b.w++;if(d.tie)b.t++;if(d.opp>b.opp)b.opp=d.opp;}
+  h+=`<table class="t"><tr><th>自己的分數</th><th>出現次數</th><th>單獨第一</th><th>平手</th><th style="text-align:left">勝率</th><th>這時對手的最高分（最多到）</th></tr>`;
+  for(let k=nb-1;k>=0;k--){
+    const b=B[k];if(!b.c)continue;const r=b.w/b.c,a=lo+k*bw;
+    const mark=isFinite(G)&&G>=a&&G<a+bw?' style="background:#fdf3e1"':'';
+    h+=`<tr${mark}><td>${a}～${a+bw-(allInt?1:0)}${allInt?'':'（不含）'}</td><td>${b.c.toLocaleString()}</td><td>${b.w.toLocaleString()}</td><td>${b.t.toLocaleString()}</td><td style="text-align:left"><span class="bar" style="width:${Math.max(1,r*160)}px;background:${r===1?'var(--ok)':'var(--red)'}"></span> ${(r*100).toFixed(1)}%</td><td>${n2(b.opp)}</td></tr>`;
+  }
+  h+=`</table><p class="note">綠色長條＝這個分數區間每次都單獨第一；淡黃底那一列含有保證致勝分。「對手的最高分」是這個區間裡，其他玩家中分數最高的人最多拿到幾分。</p>`;
+  $('winOut').innerHTML=h;
+  renderExtremes(gi);
+}
+function renderExtremes(gi){
+  const S=SIM,A=S.acc[gi],P=S.R.players,K=5;
+  $('extGroupNote').textContent=S.groups.length>1?`（組 ${GL[gi]}）`:'';
+  const games=[];
+  for(let i=0;i<S.n;i++){const sc=A.scores.map(a=>a[i]);games.push({i,sc,mx:Math.max(...sc),mn:Math.min(...sc)});}
+  const top=games.slice().sort((a,b)=>b.mx-a.mx).slice(0,K),bot=games.slice().sort((a,b)=>a.mn-b.mn).slice(0,K);
+  const table=(list,title)=>{
+    let h=`<h3>${title}</h3><table class="t"><tr><th>牌局</th>${Array.from({length:P},(_,p)=>`<th>玩家 ${p+1}</th>`).join('')}<th>結果</th>${S.seeds?'<th></th>':''}</tr>`;
+    for(const g of list){
+      const info=gameSeedInfo(S,g.i),wn=g.sc.filter(v=>v===g.mx).length;
+      const res=wn>1?'平手':`玩家 ${g.sc.indexOf(g.mx)+1} 贏`;
+      h+=`<tr><td>${info.label}</td>`+g.sc.map(v=>`<td style="${v===g.mx?'color:var(--red);font-weight:700':v===g.mn?'color:var(--muted)':''}">${n2(v)}</td>`).join('')+`<td>${res}</td>`+
+        (S.seeds?`<td><button class="b" style="padding:2px 10px" data-rs="${info.seed}" data-rr="${info.rep}">重播</button></td>`:'')+'</tr>';
+    }
+    return h+'</table>';
+  };
+  $('extOut').innerHTML=table(top,`單一玩家拿到最高分的 ${K} 局`)+table(bot,`單一玩家拿到最低分的 ${K} 局`)+
+    `<p class="note">紅字＝該局最高分，灰字＝該局最低分。完整每局分數可以按上方「複製每局分數 (CSV)」匯出。</p>`;
+  $('extOut').querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>replaySeed(+b.dataset.rs,S.groups[gi],+b.dataset.rr));
+}
+function allGamesCSV(){
+  const S=SIM,P=S.R.players,rows=[];
+  rows.push(['組','策略','局號','種子','第幾次',...Array.from({length:P},(_,p)=>`玩家${p+1}`),'最高分','第二高分','單獨第一的玩家'].join(','));
+  S.groups.forEach((g,gi)=>{const A=S.acc[gi];
+    for(let i=0;i<S.n;i++){
+      const sc=A.scores.map(a=>a[i]),srt=sc.slice().sort((a,b)=>b-a),info=gameSeedInfo(S,i);
+      const win=srt[0]>srt[1]?sc.indexOf(srt[0])+1:'平手';
+      rows.push([GL[gi],stratLine(g),i+1,info.seed??'',info.seed!=null?info.rep+1:'',...sc.map(n2),n2(srt[0]),n2(srt[1]),win].join(','));
+    }});
+  return rows.join('\n');
+}
+function drawHist(arr,T,s){
+  const lo0=Math.min(0,s.mn),range=Math.max(1,s.mx-lo0);
+  const nice=[1,2,5,10,20,25,50,100,200,500,1000];const bw=nice.find(x=>range/x<=25)||Math.ceil(range/25);
+  const lo=Math.floor(lo0/bw)*bw,nb=Math.floor((s.mx-lo)/bw)+1,bins=new Array(nb).fill(0);
+  for(const v of arr)bins[Math.min(nb-1,Math.floor((v-lo)/bw))]++;
+  const mx=Math.max(1,...bins),W=900,H=280,L=48,B=40,pw=(W-L-10)/nb;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
+  for(let k=0;k<=4;k++){const y=H-B-(H-B-10)*k/4;const pc=(mx/arr.length*100*k/4).toFixed(1);
+    svg+=`<line x1="${L}" x2="${W-10}" y1="${y}" y2="${y}" stroke="#e8e2d6"/><text x="${L-6}" y="${y+4}" font-size="11" text-anchor="end" fill="#6b6f76">${pc}%</text>`;}
+  bins.forEach((c,k)=>{const bh=(H-B-10)*c/mx;const x=L+k*pw;
+    svg+=`<rect x="${x+1}" y="${H-B-bh}" width="${pw-2}" height="${bh}" fill="#c8322f" rx="2"><title>${lo+k*bw} ≤ 分數 < ${lo+k*bw+bw}：${c} 局（${(c/arr.length*100).toFixed(2)}%）</title></rect>`;
+    if(k%2===0)svg+=`<text x="${x+pw/2}" y="${H-B+16}" font-size="11" text-anchor="middle" fill="#6b6f76">${lo+k*bw}</text>`;});
+  const mxX=L+((s.m-lo)/bw)*pw;
+  svg+=`<line x1="${mxX}" x2="${mxX}" y1="10" y2="${H-B}" stroke="#1f2328" stroke-dasharray="4 3"/><text x="${mxX+4}" y="22" font-size="12" fill="#1f2328">平均 ${s.m.toFixed(1)}</text>`;
+  svg+=`<text x="${(W+L)/2}" y="${H-4}" font-size="12" text-anchor="middle" fill="#6b6f76">得分（每 ${bw} 分一組）</text></svg>`;
+  $('hist').innerHTML=svg+'<p class="note">把滑鼠移到長條上可看每一組的局數。</p>';
+}
+$('sRun').onclick=runSim;
+$('sCopyAll').onclick=async()=>{
+  const b=$('sCopyAll'),rows=SIM?SIM.n*SIM.groups.length:0;
+  if(rows>300000){b.textContent='局數太多（上限 30 萬列）';setTimeout(()=>b.textContent='複製每局分數 (CSV)',2500);return;}
+  try{await navigator.clipboard.writeText(allGamesCSV());b.textContent=`已複製 ${rows.toLocaleString()} 局 ✔`;}catch(e){b.textContent='無法複製';}
+  setTimeout(()=>b.textContent='複製每局分數 (CSV)',2500);
+};
+$('sCopy').onclick=async()=>{try{await navigator.clipboard.writeText(simCSV);$('sCopy').textContent='已複製 ✔';setTimeout(()=>$('sCopy').textContent='複製結果 (CSV)',1500);}catch(e){$('sCopy').textContent='無法複製';}};
+
+/* ---------- 排列組合與機率 ---------- */
+function C(n,k){n=BigInt(n);k=BigInt(k);if(k<0n||k>n)return 0n;if(k>n-k)k=n-k;let r=1n;for(let i=1n;i<=k;i++){r=r*(n-k+i)/i;}return r;}
+function Pm(n,k){if(k<0||k>n)return 0n;let r=1n;for(let i=0;i<k;i++)r*=BigInt(n-i);return r;}
+const fmt=b=>b.toLocaleString('en-US');
+const frac=(a,b)=>Number(a)/Number(b);
+function renderCalc(){
+  const R=getRules(),T=totalPts(R);
+  // C & P
+  const n=+$('cN').value,k=+$('cK').value;
+  if(k>n||k<0||n<0){$('cOut').innerHTML='<p class="warn">k 必須介於 0 和 n 之間。</p>';}
+  else{
+    const num=[...Array(Math.min(k,8))].map((_,i)=>n-i).join('×')+(k>8?'×…':'');
+    const den=[...Array(Math.min(k,8))].map((_,i)=>k-i).join('×')+(k>8?'×…':'');
+    $('cOut').innerHTML=`<div class="formula">P(${n}, ${k}) = ${k?num:'1'} = <b>${fmt(Pm(n,k))}</b></div>
+      <div class="formula">C(${n}, ${k}) = P(${n}, ${k}) ÷ ${k}! = (${k?num:'1'}) ÷ (${k?den:'1'}) = <b>${fmt(C(n,k))}</b></div>
+      <p class="note">排列 P：有順序（先拿到哪張不一樣）。組合 C：不管順序（手牌拿到哪幾張就好）。<br>例如 n=52、k=${R.hand}：一個人的起手牌共有 ${fmt(C(52,R.hand))} 種可能。</p>`;
+  }
+  // 期望值
+  const hh=+$('eH').value;
+  $('eOut').innerHTML=`<div class="formula">E[起手紅點] = h × (全副總分 ÷ 52) = ${hh} × (${T} ÷ 52) ≈ <b>${(hh*T/52).toFixed(3)}</b> 分</div>
+  <p class="note">為什麼可以這樣算？每一張手牌都「平均」值 ${T}÷52 ≈ ${(T/52).toFixed(3)} 分，期望值可以直接相加（期望值的線性性質），不需要列出所有 ${fmt(C(52,Math.min(hh,52)))} 種手牌。<br>到「大量模擬」頁可以比對理論值與模擬值是否接近。</p>`;
+  // 超幾何
+  const N=+$('hN').value,K=+$('hK').value,dn=+$('hn').value;
+  if(K>N||dn>N){$('hOut').innerHTML='<p class="warn">K 和 n 不能大於 N。</p>';}
+  else{
+    const tot=C(N,dn);let rows='',cum=0;
+    for(let x=0;x<=Math.min(K,dn);x++){
+      const w=C(K,x)*C(N-K,dn-x);const pr=frac(w,tot);cum+=pr;
+      rows+=`<tr><td>恰好 ${x} 張</td><td>C(${K},${x})×C(${N-K},${dn-x}) = ${fmt(w)}</td><td>${(pr*100).toFixed(4)}%</td><td>${(Math.max(0,1-cum+pr)*100).toFixed(4)}%</td><td style="text-align:left"><span class="bar" style="width:${Math.max(1,pr*220)}px"></span></td></tr>`;
+    }
+    $('hOut').innerHTML=`<div class="formula">P(恰好 x 張) = C(K, x) × C(N−K, n−x) ÷ C(N, n)　　分母 C(${N}, ${dn}) = ${fmt(tot)}</div>
+    <table class="t"><tr><th>抽到幾張</th><th>方法數</th><th>機率</th><th>至少這麼多張</th><th></th></tr>${rows}</table>
+    <p class="note">平均會抽到 n×K÷N = ${dn}×${K}÷${N} ≈ <b>${(dn*K/N).toFixed(3)}</b> 張。</p>`;
+  }
+  // 配對
+  const t=+$('mT').value;let mr='';
+  for(let r=1;r<=13;r++){
+    const m=r>=10||r===5?3:4;
+    const p=t>51?1:1-frac(C(51-m,t),C(51,t));
+    const pr=partnerRanks(r).map(RT).join('');
+    mr+=`<tr><td>${RT(r)}</td><td>${pr}</td><td>${m}</td><td>1 − C(${51-m},${t}) ÷ C(51,${t})</td><td><b>${(p*100).toFixed(2)}%</b></td></tr>`;
+  }
+  $('mOut').innerHTML=`<table class="t"><tr><th>我的牌</th><th>能配的點數</th><th>可配對的牌數 m</th><th>算式</th><th>至少一張可配</th></tr>${mr}</table>
+  <p class="note">想法：先算「桌上 ${t} 張都不能配」的機率 C(51−m, ${t}) ÷ C(51, ${t})，再用 1 減掉，就是「至少一張能配」。5 和 10～K 只能跟同點數的另外 3 張配，所以機率比較低。</p>`;
+}
+['cN','cK','eH','hN','hK','hn','mT'].forEach(id=>$(id).addEventListener('input',renderCalc));
+$('hPreset').onchange=()=>{const v=$('hPreset').value;if(v!=='custom'){$('hK').value=v;$('hN').value=52;}renderCalc();};
+
+/* ---------- 分頁 ---------- */
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
+  if(b.dataset.t==='play'&&!PG)newPlay();
+});
+buildGrid();
+refreshRules();
+</script>
+</body>
+</html>
