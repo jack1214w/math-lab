@@ -236,6 +236,26 @@ svg text{font-family:"Noto Sans TC",sans-serif}
     <p class="note">提示：一組裡所有玩家設成同一種策略，可研究「座位順序有沒有優勢」；再新增一組只換其中一位的策略，就能在同一批牌上比較策略好壞。</p>
   </div>
   <div id="sOut"></div>
+  <div class="panel">
+    <h2>不同人數的 0 分機率比較</h2>
+    <p class="note">用目前的計分設定和桌面張數，分別模擬 2、3、4 人的牌局，比較拿 0 分的機率。</p>
+    <div class="row">
+      <label class="f" style="flex-direction:row;align-items:center;gap:4px;color:var(--ink)"><input type="checkbox" id="zc2" checked> 2 人</label>
+      <label class="f">2 人手牌<input type="number" id="zcH2" value="12" min="1" max="24" style="min-width:60px;width:70px"></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:4px;color:var(--ink)"><input type="checkbox" id="zc3" checked> 3 人</label>
+      <label class="f">3 人手牌<input type="number" id="zcH3" value="8" min="1" max="16" style="min-width:60px;width:70px"></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:4px;color:var(--ink)"><input type="checkbox" id="zc4" checked> 4 人</label>
+      <label class="f">4 人手牌<input type="number" id="zcH4" value="6" min="1" max="12" style="min-width:60px;width:70px"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="f">每種人數模擬局數<select id="zcN"><option>1000</option><option selected>10000</option><option>50000</option><option>100000</option></select></label>
+      <label class="f">所有玩家的策略<select id="zcStrat"><option value="random">隨機型</option><option value="greedy" selected>貪心型</option><option value="smart">防守型</option></select></label>
+      <label class="f">隨機種子<input type="number" id="zcSeed" value="1"></label>
+      <button class="b p" id="zcRun">開始比較</button>
+    </div>
+    <div class="prog"><i id="zcProg"></i></div>
+    <div id="zcOut"></div>
+  </div>
 </section>
 
 <!-- ============ 計算器 ============ -->
@@ -705,7 +725,7 @@ function showSim(S){
     h+='</table>';
   });
   h+=`<p class="note">勝率中，平手時由同分者平分這一勝。若同一組所有人策略相同，公平的勝率應約為 ${(100/P).toFixed(1)}%。「95% 信賴區間」越小，代表模擬局數夠多、結果越可靠。</p></div>`;
-  h+='<div class="panel" id="winPanel"></div><div class="panel" id="extPanel"></div><div class="panel" id="lookPanel"></div>';
+  h+='<div class="panel" id="winPanel"></div><div class="panel" id="extPanel"></div><div class="panel" id="zeroPanel"></div><div class="panel" id="lookPanel"></div>';
   const opts=[];groups.forEach((g,gi)=>g.forEach((s,p)=>opts.push(`<option value="${gi}-${p}">${Gn>1?`組 ${GL[gi]}・`:''}玩家 ${p+1}・${STRATS[s]}</option>`)));
   h+=`<div class="panel"><h2>分數分布 <select id="hSeat" style="margin-left:8px">${opts.join('')}</select></h2><div id="hist"></div></div>`;
   if(seeds){
@@ -721,7 +741,7 @@ function showSim(S){
   const draw=()=>{const [gi,p]=$('hSeat').value.split('-').map(Number);drawHist(acc[gi].scores[p],T,st[gi][p]);};
   $('hSeat').onchange=draw;draw();
   if(seeds){$('dGroup').onchange=renderDetail;renderDetail();}
-  initWinAnalysis();initLookup();
+  initWinAnalysis();initZero();initLookup();
 }
 function renderDetail(){
   const S=SIM,gi=+$('dGroup').value,A=S.acc[gi],P=S.R.players,LIMIT=100;
@@ -891,18 +911,94 @@ function drawHist(arr,T,s){
   const lo=Math.floor(lo0/bw)*bw,nb=Math.floor((s.mx-lo)/bw)+1,bins=new Array(nb).fill(0);
   for(const v of arr)bins[Math.min(nb-1,Math.floor((v-lo)/bw))]++;
   const mx=Math.max(1,...bins),W=900,H=280,L=48,B=40,pw=(W-L-10)/nb;
-  let svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" style="display:block">`;
   for(let k=0;k<=4;k++){const y=H-B-(H-B-10)*k/4;const pc=(mx/arr.length*100*k/4).toFixed(1);
     svg+=`<line x1="${L}" x2="${W-10}" y1="${y}" y2="${y}" stroke="#e8e2d6"/><text x="${L-6}" y="${y+4}" font-size="11" text-anchor="end" fill="#6b6f76">${pc}%</text>`;}
   bins.forEach((c,k)=>{const bh=(H-B-10)*c/mx;const x=L+k*pw;
-    svg+=`<rect x="${x+1}" y="${H-B-bh}" width="${pw-2}" height="${bh}" fill="#c8322f" rx="2"><title>${lo+k*bw} ≤ 分數 < ${lo+k*bw+bw}：${c} 局（${(c/arr.length*100).toFixed(2)}%）</title></rect>`;
+    svg+=`<rect class="hb" data-k="${k}" x="${x+1}" y="${H-B-bh}" width="${pw-2}" height="${bh}" fill="#c8322f" rx="2"/>`;
     if(k%2===0)svg+=`<text x="${x+pw/2}" y="${H-B+16}" font-size="11" text-anchor="middle" fill="#6b6f76">${lo+k*bw}</text>`;});
   const mxX=L+((s.m-lo)/bw)*pw;
-  svg+=`<line x1="${mxX}" x2="${mxX}" y1="10" y2="${H-B}" stroke="#1f2328" stroke-dasharray="4 3"/><text x="${mxX+4}" y="22" font-size="12" fill="#1f2328">平均 ${s.m.toFixed(1)}</text>`;
+  svg+=`<line x1="${mxX}" x2="${mxX}" y1="10" y2="${H-B}" stroke="#1f2328" stroke-dasharray="4 3" pointer-events="none"/><text x="${mxX+4}" y="22" font-size="12" fill="#1f2328" pointer-events="none">平均 ${s.m.toFixed(1)}</text>`;
+  // 透明的感應區：整欄高度都能觸發，矮長條也容易指到
+  bins.forEach((c,k)=>{svg+=`<rect class="hz" data-k="${k}" x="${L+k*pw}" y="10" width="${pw}" height="${H-B-10}" fill="transparent" style="cursor:pointer"/>`;});
   svg+=`<text x="${(W+L)/2}" y="${H-4}" font-size="12" text-anchor="middle" fill="#6b6f76">得分（每 ${bw} 分一組）</text></svg>`;
-  $('hist').innerHTML=svg+'<p class="note">把滑鼠移到長條上可看每一組的局數。</p>';
+  const idle='把滑鼠移到長條上（或用手指點一下），這裡會顯示那一組的局數。';
+  $('hist').innerHTML=svg+`<div id="histInfo" style="margin-top:6px;padding:8px 12px;background:#faf7f0;border:1px solid var(--line);border-radius:8px;font-size:14px;min-height:22px">${idle}</div>`;
+  const info=$('histInfo'),bars=[...$('hist').querySelectorAll('.hb')];
+  const show=k=>{
+    const c=bins[k],a=lo+k*bw;
+    bars.forEach((b,i)=>b.setAttribute('fill',i===k?'#8e1f1c':'#c8322f'));
+    info.innerHTML=`<b>${n2(a)} ≤ 分數 &lt; ${n2(a+bw)}</b>：<b>${c.toLocaleString()}</b> 局，占全部 ${arr.length.toLocaleString()} 局的 <b>${(c/arr.length*100).toFixed(2)}%</b>`;
+  };
+  $('hist').querySelectorAll('.hz').forEach(z=>{
+    z.addEventListener('mouseenter',()=>show(+z.dataset.k));
+    z.addEventListener('click',()=>show(+z.dataset.k));
+  });
+  $('hist').querySelector('svg').addEventListener('mouseleave',()=>{bars.forEach(b=>b.setAttribute('fill','#c8322f'));info.textContent=idle;});
+}
+/* ---------- 0 分統計 ---------- */
+function initZero(){
+  const S=SIM,Gn=S.groups.length;
+  const gsel=Gn>1?`<select id="zGroup" style="margin-left:8px">${S.groups.map((g,gi)=>`<option value="${gi}">組 ${GL[gi]}・${stratLine(g)}</option>`).join('')}</select>`:'';
+  $('zeroPanel').innerHTML=`<h2>0 分的局 ${gsel}</h2><div id="zeroOut"></div>`;
+  if($('zGroup'))$('zGroup').onchange=renderZero;
+  renderZero();
+}
+function propCI(k,n){const p=k/n;return 1.96*Math.sqrt(p*(1-p)/n);}
+function renderZero(){
+  const S=SIM,P=S.R.players,gi=$('zGroup')?+$('zGroup').value:0,A=S.acc[gi],n=S.n;
+  const z=new Array(P).fill(0);let any=0,cntZ=new Array(P+1).fill(0);const list=[];
+  for(let i=0;i<n;i++){let k=0;for(let p=0;p<P;p++)if(A.scores[p][i]===0){z[p]++;k++;}cntZ[k]++;if(k){any++;if(list.length<30)list.push(i);}}
+  const tot=z.reduce((a,b)=>a+b,0);
+  let h=`<div class="kpi">
+    <div><b>${(tot/(n*P)*100).toFixed(2)}%</b><span>任一位玩家拿 0 分的機率<br>（所有玩家合併：${tot.toLocaleString()} ÷ ${(n*P).toLocaleString()}）</span></div>
+    <div><b>${(any/n*100).toFixed(2)}%</b><span>一局中至少有 1 人 0 分<br>（${any.toLocaleString()} ÷ ${n.toLocaleString()} 局）</span></div></div>
+  <table class="t"><tr><th>玩家</th><th>策略</th><th>0 分局數</th><th>0 分機率</th><th>95% 信賴區間</th></tr>`;
+  for(let p=0;p<P;p++)h+=`<tr><td>玩家 ${p+1}${p===0?'（先手）':''}</td><td>${STRATS[S.groups[gi][p]]}</td><td>${z[p].toLocaleString()}</td><td><b>${(z[p]/n*100).toFixed(2)}%</b></td><td>${z[p]?`±${(propCI(z[p],n)*100).toFixed(2)}%`:`沒出現（大約低於 ${(300/n).toFixed(3)}%）`}</td></tr>`;
+  h+=`</table><p class="note">「0 分」是剛好 0 分（收到的牌全部沒有分數，或一張都沒收到）。一局中 0 分的人數分布：${cntZ.map((c,k)=>`${k} 人 ${c.toLocaleString()} 局`).join('、')}。</p>`;
+  if(list.length)h+=`<h3>有人 0 分的牌局（前 ${list.length} 局，點一下可重播）</h3><div>${list.map(i=>`<button class="b" style="padding:2px 8px;margin:2px" data-zi="${i}">${i+1}</button>`).join('')}</div>`;
+  h+=`<p class="note">想比較 2、3、4 人的 0 分機率，可以用下方「不同人數的 0 分機率比較」。</p>`;
+  $('zeroOut').innerHTML=h;
+  $('zeroOut').querySelectorAll('[data-zi]').forEach(b=>b.onclick=()=>replayFromSim(gi,+b.dataset.zi));
+}
+const pf=x=>(x===0?'0':x<0.001?(x*100).toFixed(4):(x*100).toFixed(2))+'%';
+function runZeroCompare(){
+  const base=getRules(),N=+$('zcN').value,strat=$('zcStrat').value,seed=(+$('zcSeed').value||0)>>>0;
+  const counts=[2,3,4].filter(P=>$('zc'+P).checked);
+  if(!counts.length){$('zcOut').innerHTML='<p class="warn">請至少勾選一種人數。</p>';return;}
+  const res=[];let ci=0,i=0,cur=null;
+  $('zcRun').disabled=true;
+  function start(){
+    const P=counts[ci],hand=+$('zcH'+P).value,R={...base,players:P,hand};
+    if(!validRules(R)){res.push({P,hand,err:true});ci++;return ci<counts.length?start():done();}
+    cur={P,hand,R,rng:mulberry32(seed),z:new Array(P).fill(0),any:0,sum:new Array(P).fill(0)};i=0;step();
+  }
+  function step(){
+    const c=cur,end=Math.min(N,i+2000),strats=new Array(c.P).fill(strat);
+    for(;i<end;i++){
+      const G=newGameFromDeck(c.R,dealDeck(c.rng),strats),prng=mulberry32(mix((seed+i)>>>0,0));
+      while(!isOver(G))playTurn(G,c.R,prng);
+      let k=0;for(let p=0;p<c.P;p++){const v=scoreOf(G,p,c.R);c.sum[p]+=v;if(v===0){c.z[p]++;k++;}}if(k)c.any++;
+    }
+    $('zcProg').style.width=((ci+i/N)/counts.length*100)+'%';
+    if(i<N)return setTimeout(step,0);
+    res.push(c);ci++;if(ci<counts.length)setTimeout(start,0);else done();
+  }
+  function done(){
+    $('zcRun').disabled=false;
+    let h=`<table class="t"><tr><th>人數</th><th>每人手牌</th><th>局數</th><th>任一位玩家 0 分的機率</th><th>至少 1 人 0 分的局</th><th>各座位 0 分機率（玩家 1 → 最後）</th><th>平均每人得分</th></tr>`;
+    for(const c of res){
+      if(c.err){h+=`<tr><td>${c.P} 人</td><td>${c.hand}</td><td colspan="5" class="warn">張數超過 52 張，無法模擬</td></tr>`;continue;}
+      const tot=c.z.reduce((a,b)=>a+b,0),pp=tot/(N*c.P);
+      h+=`<tr><td><b>${c.P} 人</b></td><td>${c.hand}</td><td>${N.toLocaleString()}</td><td>${tot?`<b>${pf(pp)}</b> <span class="note">±${pf(1.96*Math.sqrt(pp*(1-pp)/(N*c.P)))}（${tot.toLocaleString()} 次）</span>`:`<b>0 次</b> <span class="note">（機率大約低於 ${(300/(N*c.P)).toFixed(3)}%）</span>`}</td><td>${pf(c.any/N)}</td><td>${c.z.map(v=>pf(v/N)).join('、')}</td><td>${(c.sum.reduce((a,b)=>a+b,0)/N/c.P).toFixed(1)}</td></tr>`;
+    }
+    h+=`</table><p class="note">設定：所有玩家都是${STRATS[strat]}，桌面 ${base.table} 張，使用目前的計分設定（全副 ${n2(totalPts(base))} 分），隨機種子 ${seed}。「±」是 95% 信賴區間。<br>模擬中一次都沒出現，不代表機率是 0，只代表機率很小：用「三的法則」估計，大約低於 3 ÷ 次數。局數越多，越有機會看到罕見情況。</p>`;
+    $('zcOut').innerHTML=h;
+  }
+  start();
 }
 $('sRun').onclick=runSim;
+$('zcRun').onclick=runZeroCompare;
 $('sCopyAll').onclick=async()=>{
   const b=$('sCopyAll'),rows=SIM?SIM.n*SIM.groups.length:0;
   if(rows>300000){b.textContent='局數太多（上限 30 萬列）';setTimeout(()=>b.textContent='複製每局分數 (CSV)',2500);return;}
