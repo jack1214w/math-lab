@@ -56,7 +56,29 @@ table.t th{color:var(--muted);font-weight:500;background:#faf7f0}
 .seat.cur{background:rgba(217,164,65,.22);box-shadow:inset 0 0 0 2px var(--gold)}
 .seat .hd{display:flex;justify-content:space-between;font-size:14px}
 .seat .sc{font-weight:900;color:#ffd98a}
-.cap{display:flex;flex-wrap:wrap;transform:scale(.8);transform-origin:left top;max-height:60px;overflow:hidden}
+.cap{display:flex;flex-wrap:wrap;align-items:flex-start;margin-top:4px}
+.card.sm{width:27px;height:38px;font-size:11px;padding:1px 3px;margin:1px;border-radius:4px}
+.card.sm .s{font-size:13px}.card.sm .pt{display:none}
+.mj{display:grid;grid-template-columns:minmax(170px,1fr) minmax(0,2.3fr) minmax(170px,1fr);grid-template-areas:". top ." "left center right" ". bottom .";gap:12px}
+.mj.p2{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "center" "bottom"}
+.mj .pos-top{grid-area:top}.mj .pos-bottom{grid-area:bottom}.mj .pos-left{grid-area:left}.mj .pos-right{grid-area:right}
+.mj .seat{margin:0;display:flex;flex-direction:column}
+.mj .pos-top,.mj .pos-bottom{text-align:center}
+.mj .pos-top .hd,.mj .pos-bottom .hd{justify-content:center;gap:14px}
+.mj .pos-top .cap,.mj .pos-bottom .cap{justify-content:center}
+.seat .hand{min-height:58px}
+.felt .sub{font-size:12px;color:#cfe0d6;margin:4px 0 0}
+.seat.win{box-shadow:inset 0 0 0 2px #ffd98a;background:rgba(255,217,138,.16)}
+.tag{display:inline-block;font-size:11px;padding:0 7px;border-radius:99px;background:var(--gold);color:#3a2a08;font-weight:700;margin-left:6px}
+.mj .center{grid-area:center;background:rgba(0,0,0,.18);border:1px dashed rgba(255,255,255,.25);border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:230px;text-align:center}
+.center .tbl{display:flex;flex-wrap:wrap;justify-content:center;max-width:520px}
+.stock{position:relative;display:inline-block}
+.stock .card{margin:0}
+.stock .card+.card{position:absolute;left:3px;top:-3px}
+.stock b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;text-shadow:0 1px 2px #000;z-index:2}
+.center .last{font-size:13px;background:rgba(255,255,255,.08);border-radius:8px;padding:6px 10px;line-height:1.9}
+.center .last .card{vertical-align:middle}
+@media(max-width:760px){.mj{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "left" "center" "right" "bottom"}}
 .log{max-height:360px;overflow:auto;font-size:13.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .log div{padding:3px 0;border-bottom:1px dashed #eee}
 .mini{display:inline-block;padding:0 4px;border-radius:4px;background:#f2eee4;font-weight:700}
@@ -171,12 +193,8 @@ svg text{font-family:"Noto Sans TC",sans-serif}
     <p class="note">策略說明：<b>隨機型</b>＝隨便出一張；<b>貪心型</b>＝每次都收分數最高的組合，不能收就丟分數最低的牌；<b>防守型</b>＝跟貪心型一樣收牌，但丟牌時會挑「對手最難拿去配對」的牌。</p>
   </div>
   <div class="panel" id="replayInfo" style="display:none;background:#fdf3e1;border-color:#ecd3a3"></div>
-  <div class="grid2">
-    <div class="felt" id="board"></div>
-    <div>
-      <div class="panel"><h2>對局紀錄</h2><div class="log" id="log"></div></div>
-    </div>
-  </div>
+  <div class="felt" id="board"></div>
+  <div class="panel" style="margin-top:16px"><h2>對局紀錄</h2><div class="log" id="log"></div></div>
 </section>
 
 <!-- ============ 大量模擬 ============ -->
@@ -497,21 +515,44 @@ function stepPlay(){
   }
   renderBoard();
 }
+const SEAT_POS={2:['bottom','top'],3:['bottom','right','left'],4:['bottom','right','top','left']};
+function cardSm(c,R,hl){return cardHTML(c,R,hl).replace('class="card ','class="card sm ');}
 function renderBoard(){
   const G=PG,R=PR;if(!G)return;
-  const show=$('pShow').checked;
+  const show=$('pShow').checked,over=isOver(G);
   const hl=new Set();if(lastEv){[lastEv.played,lastEv.took,lastEv.flipped,lastEv.flipTook].forEach(c=>c&&hl.add(c.id));}
-  const cur=isOver(G)?-1:G.turn%R.players;
-  let h=`<div class="lbl">桌面（${G.table.length} 張）・牌堆剩 ${G.stock.length} 張</div><div>${G.table.map(c=>cardHTML(c,R,hl.has(c.id))).join('')||'<span class="note" style="color:#cfe">（空）</span>'}</div>`;
-  if(lastEv){h+=`<div class="lbl" style="margin-top:8px">上一步收走：${[lastEv.took&&lastEv.played,lastEv.took,lastEv.flipTook&&lastEv.flipped,lastEv.flipTook].filter(Boolean).map(c=>cardHTML(c,R,true)).join('')||'無'}</div>`;}
+  const cur=over?-1:G.turn%R.players;
+  const scores=G.cap.map((_,p)=>scoreOf(G,p,R)),best=Math.max(...scores),nBest=scores.filter(v=>v===best).length;
+  const pos=SEAT_POS[R.players];
+  let h=`<div class="mj ${R.players===2?'p2':''}">`;
   for(let p=0;p<R.players;p++){
-    const vis=show||p===0;
-    h+=`<div class="seat ${p===cur?'cur':''}"><div class="hd"><span>玩家 ${p+1}・${STRATS[G.strats[p]]}${p===cur?' ← 輪到他':''}</span><span>收牌 ${G.cap[p].length} 張　<span class="sc">${scoreOf(G,p,R)} 分</span></span></div>
-    <div>${G.hands[p].map(c=>cardHTML(c,R,false,!vis)).join('')}</div>
-    <div class="cap">${G.cap[p].filter(c=>pts(c,R)>0).map(c=>cardHTML(c,R)).join('')}</div></div>`;
+    const vis=show||p===0,isWin=over&&scores[p]===best;
+    const capPts=G.cap[p].filter(c=>pts(c,R)!==0);
+    h+=`<div class="seat pos-${pos[p]} ${p===cur?'cur':''} ${isWin?'win':''}">
+      <div class="hd"><span>玩家 ${p+1}${p===0?'（先手）':''}・${STRATS[G.strats[p]]}${p===cur?'<span class="tag">輪到他</span>':''}${isWin?`<span class="tag">${nBest>1?'平手':'獲勝'}</span>`:''}</span><span class="sc">${n2(scores[p])} 分</span></div>
+      <div class="hand">${G.hands[p].map(c=>cardHTML(c,R,false,!vis)).join('')||'<span class="sub">（手牌已出完）</span>'}</div>
+      <div class="sub">收牌 ${G.cap[p].length} 張${capPts.length?`，有分數的 ${capPts.length} 張：`:''}</div>
+      <div class="cap">${capPts.map(c=>cardSm(c,R,hl.has(c.id))).join('')}</div>
+    </div>`;
   }
+  // 中央：桌面（海底）、牌堆、上一步
+  const stock=G.stock.length?`<span class="stock" title="牌堆"><span class="card back"></span><span class="card back"></span><b>${G.stock.length}</b></span>`:'<span class="sub">牌堆已翻完</span>';
+  let last='';
+  if(lastEv){
+    const e=lastEv;
+    last=`<div class="last">上一步・<b>玩家 ${e.p+1}</b>：出 ${cardSm(e.played,R,true)} ${e.took?`配 ${cardSm(e.took,R,true)} 收 <b>${n2(pts(e.played,R)+pts(e.took,R))}</b> 分`:'→ 放到桌面'}`+
+      (e.flipped?`<br>翻牌 ${cardSm(e.flipped,R,true)} ${e.flipTook?`配 ${cardSm(e.flipTook,R,true)} 收 <b>${n2(pts(e.flipped,R)+pts(e.flipTook,R))}</b> 分`:'→ 留在桌面'}`:'')+'</div>';
+  }
+  const status=over?`<b style="font-size:16px">遊戲結束！${nBest>1?'平手':`玩家 ${scores.indexOf(best)+1} 獲勝`}</b>`
+    :`<span class="lbl">第 ${G.turn+1} 步・輪到 <b>玩家 ${cur+1}</b></span>`;
+  h+=`<div class="center">${status}
+    <div style="display:flex;align-items:center;gap:14px;justify-content:center;flex-wrap:wrap">
+      <div><div class="lbl">桌面（海底）${G.table.length} 張</div><div class="tbl">${G.table.map(c=>cardHTML(c,R,hl.has(c.id))).join('')||'<span class="sub">（空）</span>'}</div></div>
+      <div><div class="lbl">牌堆</div>${stock}</div>
+    </div>${last}</div>`;
+  h+='</div>';
   $('board').innerHTML=h;
-  $('pStep').disabled=isOver(G);$('pEnd').disabled=isOver(G);$('pAuto').disabled=isOver(G);
+  $('pStep').disabled=over;$('pEnd').disabled=over;$('pAuto').disabled=over;
 }
 function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null;}$('pAuto').textContent='自動播放';}
 $('pNew').onclick=()=>newPlay(0);$('pStep').onclick=stepPlay;
