@@ -170,6 +170,7 @@ svg text{font-family:"Noto Sans TC",sans-serif}
     </div>
     <p class="note">策略說明：<b>隨機型</b>＝隨便出一張；<b>貪心型</b>＝每次都收分數最高的組合，不能收就丟分數最低的牌；<b>防守型</b>＝跟貪心型一樣收牌，但丟牌時會挑「對手最難拿去配對」的牌。</p>
   </div>
+  <div class="panel" id="replayInfo" style="display:none;background:#fdf3e1;border-color:#ecd3a3"></div>
   <div class="grid2">
     <div class="felt" id="board"></div>
     <div>
@@ -463,14 +464,20 @@ const mini=c=>`<span class="mini ${isRed(c)?'r':''}">${SYM[c.s]}${RT(c.r)}</span
 /* ---------- 逐步對局 ---------- */
 let PG=null,PR=null,Prng=null,autoTimer=null,lastEv=null;
 let PREP=0;
+function startPlay(R,dk,playSeed,strats,info){
+  stopAuto();PR=R;
+  PG=newGameFromDeck(R,dk,strats);lastEv=null;
+  Prng=mulberry32(playSeed);
+  $('log').innerHTML='';
+  $('replayInfo').innerHTML=info||'';$('replayInfo').style.display=info?'':'none';
+  renderBoard();
+}
 function newPlay(rep){
-  stopAuto();PREP=rep||0;
-  PR=getRules();
-  if(!validRules(PR)){$('board').innerHTML='<p>規則張數不正確，請回到「規則設定」調整。</p>';return;}
+  PREP=rep||0;
+  const R=getRules();
+  if(!validRules(R)){stopAuto();$('board').innerHTML='<p>規則張數不正確，請回到「規則設定」調整。</p>';return;}
   const seed=(+$('pSeed').value||0)>>>0;
-  PG=newGame(PR,mulberry32(seed),getStrats('pStrats'));lastEv=null;
-  Prng=mulberry32(mix(seed,PREP));
-  $('log').innerHTML=PREP?`<div class="note">重播：種子 ${seed}・第 ${PREP+1} 次</div>`:'';renderBoard();
+  startPlay(R,dealDeck(mulberry32(seed)),mix(seed,PREP),getStrats('pStrats'),PREP?`<b>重播</b>：種子 ${seed}・第 ${PREP+1} 次`:'');
 }
 function stepPlay(){
   if(!PG||isOver(PG)){stopAuto();return;}
@@ -657,7 +664,7 @@ function showSim(S){
     h+='</table>';
   });
   h+=`<p class="note">勝率中，平手時由同分者平分這一勝。若同一組所有人策略相同，公平的勝率應約為 ${(100/P).toFixed(1)}%。「95% 信賴區間」越小，代表模擬局數夠多、結果越可靠。</p></div>`;
-  h+='<div class="panel" id="winPanel"></div><div class="panel" id="extPanel"></div>';
+  h+='<div class="panel" id="winPanel"></div><div class="panel" id="extPanel"></div><div class="panel" id="lookPanel"></div>';
   const opts=[];groups.forEach((g,gi)=>g.forEach((s,p)=>opts.push(`<option value="${gi}-${p}">${Gn>1?`組 ${GL[gi]}・`:''}玩家 ${p+1}・${STRATS[s]}</option>`)));
   h+=`<div class="panel"><h2>分數分布 <select id="hSeat" style="margin-left:8px">${opts.join('')}</select></h2><div id="hist"></div></div>`;
   if(seeds){
@@ -673,11 +680,11 @@ function showSim(S){
   const draw=()=>{const [gi,p]=$('hSeat').value.split('-').map(Number);drawHist(acc[gi].scores[p],T,st[gi][p]);};
   $('hSeat').onchange=draw;draw();
   if(seeds){$('dGroup').onchange=renderDetail;renderDetail();}
-  initWinAnalysis();
+  initWinAnalysis();initLookup();
 }
 function renderDetail(){
   const S=SIM,gi=+$('dGroup').value,A=S.acc[gi],P=S.R.players,LIMIT=100;
-  const rows=S.seeds.map((sd,d)=>{const v=A.perDeal.map(a=>a[d]);return{seed:sd,v,w:A.perDealWin.map(a=>a[d]),spread:Math.max(...v)-Math.min(...v)};});
+  const rows=S.seeds.map((sd,d)=>{const v=A.perDeal.map(a=>a[d]);return{seed:sd,d,v,w:A.perDealWin.map(a=>a[d]),spread:Math.max(...v)-Math.min(...v)};});
   const k=detailSort.key,dir=detailSort.dir;
   const val=r=>k==='seed'?r.seed:k==='spread'?r.spread:r.v[+k];
   rows.sort((a,b)=>(val(a)-val(b))*dir);
@@ -688,7 +695,7 @@ function renderDetail(){
   rows.slice(0,LIMIT).forEach(r=>{
     const mx=Math.max(...r.v);
     h+=`<tr><td>${r.seed}</td>`+r.v.map((x,p)=>`<td${x===mx?' style="color:var(--red);font-weight:700"':''}>${x.toFixed(S.M>1?1:0)}${S.M>1?`<br><span class="note">勝 ${(r.w[p]*100).toFixed(0)}%</span>`:''}</td>`).join('')+
-      `<td>${r.spread.toFixed(S.M>1?1:0)}</td><td><button class="b" style="padding:2px 10px" data-replay="${r.seed}">重播</button></td></tr>`;
+      `<td>${r.spread.toFixed(S.M>1?1:0)}</td><td><button class="b" style="padding:2px 10px" data-replay="${r.d}">重播</button></td></tr>`;
   });
   h+='</table>';
   if(rows.length>LIMIT)h+=`<p class="note">共 ${rows.length.toLocaleString()} 種牌型，依目前排序顯示前 ${LIMIT} 種。完整清單請用「複製結果 (CSV)」。</p>`;
@@ -698,14 +705,49 @@ function renderDetail(){
     if(detailSort.key===key)detailSort.dir*=-1;else detailSort={key,dir:key==='seed'?1:-1};
     renderDetail();
   });
-  $('detail').querySelectorAll('[data-replay]').forEach(b=>b.onclick=()=>replaySeed(+b.dataset.replay,S.groups[gi]));
+  $('detail').querySelectorAll('[data-replay]').forEach(b=>b.onclick=()=>replayFromSim(gi,+b.dataset.replay*S.M));
 }
-function replaySeed(seed,strats,rep){
-  $('pSeed').value=seed;
+function replayFromSim(gi,i){
+  const S=SIM,strats=S.groups[gi],P=S.R.players;
+  let dk,ps,where;
+  if(S.seeds){
+    const d=Math.floor(i/S.M),r=i%S.M,sd=S.seeds[d];
+    dk=dealDeck(mulberry32(sd));ps=mix(sd,r);$('pSeed').value=sd;
+    where=`種子 ${sd}${S.M>1?`・第 ${r+1} 次`:''}`;
+  }else{
+    const rng=mulberry32(S.baseSeed);for(let k=0;k<i;k++)dealDeck(rng);
+    dk=dealDeck(rng);ps=mix((S.baseSeed+i)>>>0,0);
+    if(i===0)$('pSeed').value=S.baseSeed;
+    where=`連續洗牌（種子 ${S.baseSeed}）的第 ${(i+1).toLocaleString()} 副牌`;
+  }
   [...$('pStrats').querySelectorAll('select')].forEach((s,p)=>{if(strats[p])s.value=strats[p];});
+  const sc=S.acc[gi].scores.map(a=>n2(a[i]));
+  const info=`<b>模擬重播</b>：${S.groups.length>1?`組 ${GL[gi]}・`:''}${stratLine(strats)}｜${where}｜CSV 局號 ${(i+1).toLocaleString()}<br>
+    <span class="note">模擬時的分數：${sc.map((v,p)=>`玩家 ${p+1}＝${v}`).join('，')}。按「直接打完」或一步一步打完，分數會完全相同。重播使用模擬當時的規則與計分。</span>`;
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t==='play'));
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='play'));
-  newPlay(rep||0);try{window.scrollTo(0,0);}catch(e){}
+  startPlay(S.R,dk,ps,strats.slice(0,P),info);
+  try{window.scrollTo(0,0);}catch(e){}
+}
+function initLookup(){
+  const S=SIM,Gn=S.groups.length;
+  const gsel=Gn>1?`<label class="f">策略組<select id="lkGroup">${S.groups.map((g,gi)=>`<option value="${gi}">組 ${GL[gi]}・${stratLine(g)}</option>`).join('')}</select></label>`:'';
+  let h=`<h2>查看某一局</h2><div class="row">${gsel}
+    <label class="f">局號（1～${S.n.toLocaleString()}，與 CSV 的「局號」相同）<input type="number" id="lkIdx" value="1" min="1" max="${S.n}"></label>
+    <button class="b p" id="lkGo">查看這一局</button></div>`;
+  if(S.seeds)h+=`<div class="row" style="margin-top:8px"><label class="f">或輸入種子<input type="number" id="lkSeed" value="${S.seeds[0]}"></label>
+    ${S.M>1?`<label class="f">第幾次（1～${S.M}）<input type="number" id="lkRep" value="1" min="1" max="${S.M}"></label>`:''}
+    <button class="b" id="lkGoSeed">用種子查看</button></div>`;
+  h+=`<p class="note" id="lkMsg">會跳到「逐步對局」並重現這一局：開局手牌、桌面、每一步出牌與翻牌都和模擬時一樣。</p>`;
+  $('lookPanel').innerHTML=h;
+  const g=()=>$('lkGroup')?+$('lkGroup').value:0;
+  $('lkGo').onclick=()=>{const i=Math.floor(+$('lkIdx').value)-1;if(!(i>=0&&i<S.n)){$('lkMsg').innerHTML=`<span class="warn">局號要在 1～${S.n.toLocaleString()} 之間。</span>`;return;}replayFromSim(g(),i);};
+  if(S.seeds)$('lkGoSeed').onclick=()=>{
+    const d=S.seeds.indexOf((+$('lkSeed').value)>>>0);
+    if(d<0){$('lkMsg').innerHTML='<span class="warn">這次模擬沒有挑到這個種子。可以在「每種牌型的明細」或 CSV 裡找有哪些種子。</span>';return;}
+    const r=S.M>1?Math.min(S.M,Math.max(1,Math.floor(+$('lkRep').value||1)))-1:0;
+    replayFromSim(g(),d*S.M+r);
+  };
 }
 /* ---------- 致勝分分析 ---------- */
 function gameSeedInfo(S,i){
@@ -778,18 +820,18 @@ function renderExtremes(gi){
   for(let i=0;i<S.n;i++){const sc=A.scores.map(a=>a[i]);games.push({i,sc,mx:Math.max(...sc),mn:Math.min(...sc)});}
   const top=games.slice().sort((a,b)=>b.mx-a.mx).slice(0,K),bot=games.slice().sort((a,b)=>a.mn-b.mn).slice(0,K);
   const table=(list,title)=>{
-    let h=`<h3>${title}</h3><table class="t"><tr><th>牌局</th>${Array.from({length:P},(_,p)=>`<th>玩家 ${p+1}</th>`).join('')}<th>結果</th>${S.seeds?'<th></th>':''}</tr>`;
+    let h=`<h3>${title}</h3><table class="t"><tr><th>牌局</th>${Array.from({length:P},(_,p)=>`<th>玩家 ${p+1}</th>`).join('')}<th>結果</th><th></th></tr>`;
     for(const g of list){
       const info=gameSeedInfo(S,g.i),wn=g.sc.filter(v=>v===g.mx).length;
       const res=wn>1?'平手':`玩家 ${g.sc.indexOf(g.mx)+1} 贏`;
       h+=`<tr><td>${info.label}</td>`+g.sc.map(v=>`<td style="${v===g.mx?'color:var(--red);font-weight:700':v===g.mn?'color:var(--muted)':''}">${n2(v)}</td>`).join('')+`<td>${res}</td>`+
-        (S.seeds?`<td><button class="b" style="padding:2px 10px" data-rs="${info.seed}" data-rr="${info.rep}">重播</button></td>`:'')+'</tr>';
+        `<td><button class="b" style="padding:2px 10px" data-ri="${g.i}">重播</button></td></tr>`;
     }
     return h+'</table>';
   };
   $('extOut').innerHTML=table(top,`單一玩家拿到最高分的 ${K} 局`)+table(bot,`單一玩家拿到最低分的 ${K} 局`)+
     `<p class="note">紅字＝該局最高分，灰字＝該局最低分。完整每局分數可以按上方「複製每局分數 (CSV)」匯出。</p>`;
-  $('extOut').querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>replaySeed(+b.dataset.rs,S.groups[gi],+b.dataset.rr));
+  $('extOut').querySelectorAll('[data-ri]').forEach(b=>b.onclick=()=>replayFromSim(gi,+b.dataset.ri));
 }
 function allGamesCSV(){
   const S=SIM,P=S.R.players,rows=[];
