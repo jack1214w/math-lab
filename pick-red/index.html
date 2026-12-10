@@ -67,6 +67,11 @@ table.t th{color:var(--muted);font-weight:500;background:#faf7f0}
 .mj .pos-top .hd,.mj .pos-bottom .hd{justify-content:center;gap:14px}
 .mj .pos-top .cap,.mj .pos-bottom .cap{justify-content:center}
 .seat .hand{min-height:58px}
+.pick{display:inline-block;cursor:pointer;transition:transform .12s}
+.pick:hover{transform:translateY(-6px)}
+.pick.pickable .card{outline:3px dashed #ffd98a;outline-offset:2px}
+.center .prompt{background:#ffd98a;color:#3a2a08;border-radius:8px;padding:6px 12px;font-size:15px}
+.center .prompt .card{vertical-align:middle}
 .felt .sub{font-size:12px;color:#cfe0d6;margin:4px 0 0}
 .seat.win{box-shadow:inset 0 0 0 2px #ffd98a;background:rgba(255,217,138,.16)}
 .tag{display:inline-block;font-size:11px;padding:0 7px;border-radius:99px;background:var(--gold);color:#3a2a08;font-weight:700;margin-left:6px}
@@ -189,12 +194,25 @@ svg text{font-family:"Noto Sans TC",sans-serif}
       <button class="b" id="pAuto">自動播放</button>
       <button class="b" id="pEnd">直接打完</button>
       <label class="f" style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="pShow" checked> 公開所有手牌</label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="pAutoAI" checked> 學生出完牌後，電腦自動接著出</label>
     </div>
+    <p class="note">想讓學生自己出牌：把某位玩家的策略改成「<b>學生（手動）</b>」，輸入名稱，按「重新發牌」。輪到學生時點一張手牌就會出牌；能配桌面上兩張以上時，再點要配的那一張。學生每次出牌都會記錄在下方「學生出牌紀錄」。</p>
     <p class="note">策略說明：<b>隨機型</b>＝隨便出一張；<b>貪心型</b>＝每次都收分數最高的組合，不能收就丟分數最低的牌；<b>防守型</b>＝跟貪心型一樣收牌，但丟牌時會挑「對手最難拿去配對」的牌。</p>
   </div>
   <div class="panel" id="replayInfo" style="display:none;background:#fdf3e1;border-color:#ecd3a3"></div>
   <div class="felt" id="board"></div>
   <div class="panel" style="margin-top:16px"><h2>對局紀錄</h2><div class="log" id="log"></div></div>
+  <div class="panel">
+    <h2>學生出牌紀錄</h2>
+    <p id="recInfo"></p>
+    <div class="row">
+      <button class="b p" id="recCopy">複製出牌紀錄</button>
+      <button class="b" id="recShow">顯示紀錄文字</button>
+      <button class="b" id="recClear">清除紀錄</button>
+    </div>
+    <textarea id="recText" readonly style="display:none;width:100%;height:240px;margin-top:10px;font:12px/1.5 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>
+    <p class="note">按「複製出牌紀錄」後，貼到記事本存成 .txt 檔（或直接貼給 Claude），Claude 就能讀取並分析學生的出牌習慣。如果複製沒有反應，改按「顯示紀錄文字」，全選後手動複製。<br>紀錄存在這台電腦的瀏覽器裡：換電腦、換瀏覽器或清除瀏覽資料就會消失，記得先複製出來。同一份紀錄可以累積很多局、很多位學生。</p>
+  </div>
 </section>
 
 <!-- ============ 大量模擬 ============ -->
@@ -480,12 +498,18 @@ function buildStratSelectors(){
   readGroups();buildGroups();updSimUI();
   for(const box of ['pStrats']){
     const old=[...$(box).querySelectorAll('select')].map(s=>s.value);
+    const oldNames=[...$(box).querySelectorAll('input')].map(i=>i.value);
     $(box).innerHTML='';
     for(let p=0;p<R.players;p++){
       const l=document.createElement('label');l.className='f';l.textContent=`玩家 ${p+1}${p===0?'（先手）':''}`;
       const s=document.createElement('select');
       for(const k in STRATS){const o=document.createElement('option');o.value=k;o.textContent=STRATS[k];s.appendChild(o);}
-      s.value=old[p]||'greedy';l.appendChild(s);$(box).appendChild(l);
+      const oh=document.createElement('option');oh.value='human';oh.textContent='學生（手動）';s.appendChild(oh);
+      s.value=old[p]||'greedy';l.appendChild(s);
+      const nm=document.createElement('input');nm.type='text';nm.id='pName'+p;nm.placeholder='學生名稱';nm.value=oldNames[p]||'';
+      nm.style.cssText='font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;width:110px;margin-top:3px';
+      nm.style.display=s.value==='human'?'':'none';s.onchange=()=>{nm.style.display=s.value==='human'?'':'none';};
+      l.appendChild(nm);$(box).appendChild(l);
     }
   }
 }
@@ -503,37 +527,158 @@ const mini=c=>`<span class="mini ${isRed(c)?'r':''}">${SYM[c.s]}${RT(c.r)}</span
 let PG=null,PR=null,Prng=null,autoTimer=null,lastEv=null;
 let PREP=0;
 function startPlay(R,dk,playSeed,strats,info){
-  stopAuto();PR=R;
+  stopAuto();PR=R;PH=null;
   PG=newGameFromDeck(R,dk,strats);lastEv=null;
   Prng=mulberry32(playSeed);
   $('log').innerHTML='';
   $('replayInfo').innerHTML=info||'';$('replayInfo').style.display=info?'':'none';
-  renderBoard();
+  beginRecord();
+  renderBoard();maybeAutoAI();
 }
 function newPlay(rep){
   PREP=rep||0;
   const R=getRules();
   if(!validRules(R)){stopAuto();$('board').innerHTML='<p>規則張數不正確，請回到「規則設定」調整。</p>';return;}
   const seed=(+$('pSeed').value||0)>>>0;
+  PSRC=`逐步對局・種子 ${seed}${PREP?`・第 ${PREP+1} 次`:''}`;
   startPlay(R,dealDeck(mulberry32(seed)),mix(seed,PREP),getStrats('pStrats'),PREP?`<b>重播</b>：種子 ${seed}・第 ${PREP+1} 次`:'');
 }
 function stepPlay(){
   if(!PG||isOver(PG)){stopAuto();return;}
-  const ev=playTurn(PG,PR,Prng);lastEv=ev;
-  const n=PG.turn;
-  let s=`<b>第 ${n} 步・玩家 ${ev.p+1}</b>：出 ${mini(ev.played)} `;
-  s+=ev.took?`→ 配對 ${mini(ev.took)}，收走 <b>${pts(ev.played,PR)+pts(ev.took,PR)}</b> 分`:'→ 無法配對，放到桌面';
-  if(ev.flipped){s+=`；翻牌 ${mini(ev.flipped)} `;s+=ev.flipTook?`→ 配對 ${mini(ev.flipTook)}，收走 <b>${pts(ev.flipped,PR)+pts(ev.flipTook,PR)}</b> 分`:'→ 留在桌面';}
+  if(isHumanTurn()){stopAuto();renderBoard();return;}
+  const ev=playTurn(PG,PR,Prng);lastEv=ev;logEv(ev);renderBoard();
+  if(isHumanTurn())stopAuto();
+}
+function logEv(ev){
+  const n=PG.turn,who=p=>PG.strats[p]==='human'?pName(p):`玩家 ${p+1}`;
+  let s=`<b>第 ${n} 步・${who(ev.p)}</b>：出 ${mini(ev.played)} `;
+  s+=ev.took?`→ 配對 ${mini(ev.took)}，收走 <b>${n2(pts(ev.played,PR)+pts(ev.took,PR))}</b> 分`:'→ 無法配對，放到桌面';
+  if(ev.flipped){s+=`；翻牌 ${mini(ev.flipped)} `;s+=ev.flipTook?`→ 配對 ${mini(ev.flipTook)}，收走 <b>${n2(pts(ev.flipped,PR)+pts(ev.flipTook,PR))}</b> 分`:'→ 留在桌面';}
   const d=document.createElement('div');d.innerHTML=s;$('log').appendChild(d);$('log').scrollTop=1e9;
   if(isOver(PG)){
     stopAuto();
     const sc=PG.cap.map((_,p)=>scoreOf(PG,p,PR));const mx=Math.max(...sc);
-    const w=sc.map((v,i)=>v===mx?`玩家 ${i+1}`:null).filter(Boolean).join('、');
+    const w=sc.map((v,i)=>v===mx?who(i):null).filter(Boolean).join('、');
     const left=PG.table.reduce((s,c)=>s+pts(c,PR),0);
-    const e=document.createElement('div');e.innerHTML=`<b style="color:var(--red)">遊戲結束！</b> 分數：${sc.map((v,i)=>`P${i+1}=${v}`).join('，')}；桌面剩下 ${left} 分沒人收。獲勝：${w}`;
+    const e=document.createElement('div');e.innerHTML=`<b style="color:var(--red)">遊戲結束！</b> 分數：${sc.map((v,i)=>`P${i+1}=${n2(v)}`).join('，')}；桌面剩下 ${n2(left)} 分沒人收。獲勝：${w}`;
     $('log').appendChild(e);$('log').scrollTop=1e9;
+    endRecord();
   }
-  renderBoard();
+}
+/* ---------- 學生手動出牌與出牌紀錄 ---------- */
+const STRAT_NAME=k=>k==='human'?'學生':STRATS[k];
+let PH=null,CUR_REC=null,PSRC='';
+let REC=(()=>{try{const t=localStorage.getItem('pickred_rec_v1');if(t){const o=JSON.parse(t);if(o&&Array.isArray(o.games))return o;}}catch(e){}return{games:[]};})();
+function saveRec(){try{localStorage.setItem('pickred_rec_v1',JSON.stringify(REC));}catch(e){}updRecUI();}
+const cs=(c,R)=>`${SYM[c.s]}${RT(c.r)}(${n2(pts(c,R))})`;
+const pName=p=>{const el=$('pName'+p);const v=el&&el.value.trim();return v||`玩家 ${p+1}`;};
+function isHumanTurn(){return !!(PG&&!isOver(PG)&&PG.strats[PG.turn%PR.players]==='human');}
+function scoreMap(R){const m={};for(const s of SUITS)for(let r=1;r<=13;r++){const v=R.score[s+r]||0;if(v)m[SYM[s]+RT(r)]=v;}return m;}
+function beginRecord(){
+  const G=PG,R=PR;
+  if(CUR_REC&&!CUR_REC.決策.length){const k=REC.games.indexOf(CUR_REC);if(k>=0)REC.games.splice(k,1);}
+  CUR_REC=null;
+  if(!G.strats.includes('human')){saveRec();return;}
+  CUR_REC={局號:0,開始時間:new Date().toLocaleString('zh-TW'),牌局來源:PSRC,
+    規則:{人數:R.players,每人手牌:R.hand,桌面張數:R.table,計分_沒列出的牌都是0分:scoreMap(R)},
+    玩家:G.strats.map((s,p)=>({座位:p+1,名稱:s==='human'?pName(p):`電腦${p+1}`,類型:s==='human'?'學生':STRATS[s]})),
+    開局:{各家手牌:G.hands.map(h=>h.map(c=>cs(c,R))),桌面:G.table.map(c=>cs(c,R))},
+    決策:[],結果:null,完成:false};
+  REC.games.push(CUR_REC);REC.games.forEach((g,i)=>g.局號=i+1);saveRec();
+}
+function recHand(p,hi,ti){
+  if(!CUR_REC)return;
+  const G=PG,R=PR,hand=G.hands[p],c=hand[hi],rng=()=>0.5;
+  const opts=[];
+  hand.forEach(h=>{const m=G.table.filter(t=>canMatch(h,t));if(m.length)opts.push({手牌:cs(h,R),可配:m.map(t=>cs(t,R)),最高合計:n2(Math.max(...m.map(t=>pts(h,R)+pts(t,R))))});});
+  const ai=s=>{const ch=chooseHand(s,G,p,R,rng);return{出:cs(hand[ch.hi],R),配:ch.ti>=0?cs(G.table[ch.ti],R):null};};
+  const me={出:cs(c,R),配:ti>=0?cs(G.table[ti],R):null},g=ai('greedy'),d=ai('smart');
+  const same=(a,b)=>a.出===b.出&&a.配===b.配;
+  CUR_REC.決策.push({步:G.turn+1,座位:p+1,名稱:pName(p),階段:'出牌',
+    手牌:hand.map(x=>cs(x,R)),桌面:G.table.map(x=>cs(x,R)),牌堆剩:G.stock.length,
+    目前分數:G.cap.map((_,q)=>n2(scoreOf(G,q,R))),各家已收的分數牌:G.cap.map(a=>a.filter(x=>pts(x,R)!==0).map(x=>cs(x,R))),
+    能配對的手牌:opts,選擇:me,這步得分:ti>=0?n2(pts(c,R)+pts(G.table[ti],R)):0,
+    貪心型會選:g,防守型會選:d,和貪心型相同:same(me,g),和防守型相同:same(me,d)});
+  saveRec();
+}
+function recFlip(ev,ti){
+  if(!CUR_REC)return;
+  const G=PG,R=PR,gi=chooseFlip('greedy',ev.flipped,G,R,()=>0.5);
+  const ms=G.table.filter(t=>canMatch(ev.flipped,t));
+  CUR_REC.決策.push({步:G.turn+1,座位:ev.p+1,名稱:pName(ev.p),階段:'翻牌選擇',翻到:cs(ev.flipped,R),
+    桌面:G.table.map(x=>cs(x,R)),可配:ms.map(x=>cs(x,R)),選擇:cs(G.table[ti],R),
+    這步得分:n2(pts(ev.flipped,R)+pts(G.table[ti],R)),貪心型會選:cs(G.table[gi],R),和貪心型相同:gi===ti});
+  saveRec();
+}
+function endRecord(){
+  if(!CUR_REC)return;
+  const sc=PG.cap.map((_,p)=>n2(scoreOf(PG,p,PR))),mx=Math.max(...sc),w=sc.map((v,p)=>v===mx?p+1:0).filter(Boolean);
+  CUR_REC.結果={分數:sc,贏家座位:w,平手:w.length>1,桌面剩下分數:n2(PG.table.reduce((s,c)=>s+pts(c,PR),0))};
+  CUR_REC.完成=true;saveRec();CUR_REC=null;
+}
+function humanHand(hi){
+  if(!isHumanTurn()||(PH&&PH.phase!=='hand'&&PH.phase!=='pickTable'))return;
+  const G=PG,p=G.turn%PR.players,card=G.hands[p][hi];
+  const ms=G.table.map((t,i)=>canMatch(card,t)?i:-1).filter(i=>i>=0);
+  if(ms.length>1){PH={phase:'pickTable',hi,ms};renderBoard();return;}
+  applyHand(hi,ms.length?ms[0]:-1);
+}
+function applyHand(hi,ti){
+  const G=PG,R=PR,p=G.turn%R.players;
+  recHand(p,hi,ti);
+  const card=G.hands[p].splice(hi,1)[0];
+  const ev={p,played:card,took:null,flipped:null,flipTook:null};G.plays[p]++;
+  if(ti>=0){const t=G.table.splice(ti,1)[0];G.cap[p].push(card,t);ev.took=t;G.matches[p]++;}
+  else G.table.push(card);
+  if(!G.stock.length)return finishTurn(ev);
+  const f=G.stock.pop();ev.flipped=f;
+  const ms=G.table.map((t,i)=>canMatch(f,t)?i:-1).filter(i=>i>=0);
+  if(ms.length>1){PH={phase:'pickFlip',ev,ms};lastEv=ev;renderBoard();return;}
+  finishFlip(ev,ms.length?ms[0]:-1);
+}
+function finishFlip(ev,ti){
+  const G=PG;
+  if(PH&&PH.phase==='pickFlip')recFlip(ev,ti);
+  if(ti>=0){const t=G.table.splice(ti,1)[0];G.cap[ev.p].push(ev.flipped,t);ev.flipTook=t;}
+  else G.table.push(ev.flipped);
+  finishTurn(ev);
+}
+function finishTurn(ev){
+  PH=null;PG.turn++;PG.log.push(ev);lastEv=ev;logEv(ev);renderBoard();
+  maybeAutoAI();
+}
+function maybeAutoAI(){
+  if(PG&&!isOver(PG)&&!isHumanTurn()&&PG.strats.includes('human')&&$('pAutoAI').checked&&!autoTimer){
+    autoTimer=setInterval(stepPlay,700);$('pAuto').textContent='暫停';
+  }
+}
+function updRecUI(){
+  if(!$('recInfo'))return;
+  const n=REC.games.length,done=REC.games.filter(g=>g.完成).length,dec=REC.games.reduce((s,g)=>s+g.決策.length,0);
+  const names=[...new Set(REC.games.flatMap(g=>g.玩家.filter(x=>x.類型==='學生').map(x=>x.名稱)))];
+  $('recInfo').innerHTML=n?`目前已記錄 <b>${n}</b> 局（打完 ${done} 局）、學生決策 <b>${dec}</b> 次。學生：${names.join('、')||'—'}`:'目前還沒有紀錄。把某位玩家的策略設成「學生（手動）」，按「重新發牌」開始，學生出的每一張牌都會自動記錄。';
+  $('recCopy').disabled=$('recShow').disabled=!n;
+}
+function exportRec(){
+  return JSON.stringify({格式:'撿紅點出牌紀錄 v1',匯出時間:new Date().toLocaleString('zh-TW'),
+    說明:{
+      牌的寫法:'花色+點數(分數)，例如 ♥A(20) 是紅心 A、20 分；♠7(0) 是黑桃 7、0 分',
+      配對規則:'A～9 兩張加起來等於 10；10、J、Q、K 同點數配對',
+      決策_出牌:'學生出手牌的那一刻：手牌、桌面、牌堆剩幾張、各家目前分數與已收的分數牌、哪些手牌能配對，以及學生的選擇；「配」是 null 表示沒有配對、把牌放到桌面',
+      決策_翻牌選擇:'學生翻到的牌能跟桌面兩張以上配對時，選了哪一張',
+      貪心型與防守型會選:'同一個局面下，模擬器的貪心型、防守型會怎麼出，用來比較學生的想法',
+      步:'整局的第幾步（每位玩家出一張手牌＋翻一張牌算一步）'},
+    牌局:REC.games},null,1);
+}
+function setupRecUI(){
+  $('recCopy').onclick=async()=>{const b=$('recCopy');try{await navigator.clipboard.writeText(exportRec());b.textContent='已複製 ✔';}catch(e){b.textContent='無法複製，請改用「顯示紀錄文字」';}setTimeout(()=>b.textContent='複製出牌紀錄',2500);};
+  $('recShow').onclick=()=>{const t=$('recText');const on=t.style.display==='none';t.style.display=on?'':'none';if(on){t.value=exportRec();t.focus();t.select();}$('recShow').textContent=on?'隱藏紀錄文字':'顯示紀錄文字';};
+  let armed=false;
+  $('recClear').onclick=()=>{
+    if(!armed){armed=true;$('recClear').textContent='再按一次確認清除';setTimeout(()=>{armed=false;$('recClear').textContent='清除紀錄';},3000);return;}
+    REC={games:[]};CUR_REC=null;saveRec();$('recText').style.display='none';$('recShow').textContent='顯示紀錄文字';armed=false;$('recClear').textContent='清除紀錄';
+  };
+  updRecUI();
 }
 const SEAT_POS={2:['bottom','top'],3:['bottom','right','left'],4:['bottom','right','top','left']};
 function cardSm(c,R,hl){return cardHTML(c,R,hl).replace('class="card ','class="card sm ');}
@@ -541,43 +686,64 @@ function renderBoard(){
   const G=PG,R=PR;if(!G)return;
   const show=$('pShow').checked,over=isOver(G);
   const hl=new Set();if(lastEv){[lastEv.played,lastEv.took,lastEv.flipped,lastEv.flipTook].forEach(c=>c&&hl.add(c.id));}
-  const cur=over?-1:G.turn%R.players;
+  const cur=over?-1:G.turn%R.players,human=isHumanTurn();
+  const nHuman=G.strats.filter(s=>s==='human').length;
   const scores=G.cap.map((_,p)=>scoreOf(G,p,R)),best=Math.max(...scores),nBest=scores.filter(v=>v===best).length;
   const pos=SEAT_POS[R.players];
+  const pickT=PH&&(PH.phase==='pickTable'||PH.phase==='pickFlip')?new Set(PH.ms):new Set();
   let h=`<div class="mj ${R.players===2?'p2':''}">`;
   for(let p=0;p<R.players;p++){
-    const vis=show||p===0,isWin=over&&scores[p]===best;
+    const isH=G.strats[p]==='human';
+    const vis=show||(isH?(nHuman===1||p===cur):(p===0&&nHuman===0));
+    const isWin=over&&scores[p]===best;
     const capPts=G.cap[p].filter(c=>pts(c,R)!==0);
+    const canPick=human&&p===cur&&(!PH||PH.phase==='hand'||PH.phase==='pickTable');
+    const handHTML=G.hands[p].map((c,i)=>{
+      const sel=PH&&PH.phase==='pickTable'&&p===cur&&PH.hi===i;
+      const ch=cardHTML(c,R,sel,!vis);
+      return canPick?`<span class="pick" data-hi="${i}">${ch}</span>`:ch;
+    }).join('');
     h+=`<div class="seat pos-${pos[p]} ${p===cur?'cur':''} ${isWin?'win':''}">
-      <div class="hd"><span>玩家 ${p+1}${p===0?'（先手）':''}・${STRATS[G.strats[p]]}${p===cur?'<span class="tag">輪到他</span>':''}${isWin?`<span class="tag">${nBest>1?'平手':'獲勝'}</span>`:''}</span><span class="sc">${n2(scores[p])} 分</span></div>
-      <div class="hand">${G.hands[p].map(c=>cardHTML(c,R,false,!vis)).join('')||'<span class="sub">（手牌已出完）</span>'}</div>
+      <div class="hd"><span>${isH?pName(p):`玩家 ${p+1}`}${p===0?'（先手）':''}・${STRAT_NAME(G.strats[p])}${p===cur?'<span class="tag">輪到他</span>':''}${isWin?`<span class="tag">${nBest>1?'平手':'獲勝'}</span>`:''}</span><span class="sc">${n2(scores[p])} 分</span></div>
+      <div class="hand">${handHTML||'<span class="sub">（手牌已出完）</span>'}</div>
       <div class="sub">收牌 ${G.cap[p].length} 張${capPts.length?`，有分數的 ${capPts.length} 張：`:''}</div>
       <div class="cap">${capPts.map(c=>cardSm(c,R,hl.has(c.id))).join('')}</div>
     </div>`;
   }
-  // 中央：桌面（海底）、牌堆、上一步
   const stock=G.stock.length?`<span class="stock" title="牌堆"><span class="card back"></span><span class="card back"></span><b>${G.stock.length}</b></span>`:'<span class="sub">牌堆已翻完</span>';
   let last='';
-  if(lastEv){
+  if(lastEv&&!(PH&&PH.phase==='pickFlip')){
     const e=lastEv;
-    last=`<div class="last">上一步・<b>玩家 ${e.p+1}</b>：出 ${cardSm(e.played,R,true)} ${e.took?`配 ${cardSm(e.took,R,true)} 收 <b>${n2(pts(e.played,R)+pts(e.took,R))}</b> 分`:'→ 放到桌面'}`+
+    last=`<div class="last">上一步・<b>${G.strats[e.p]==='human'?pName(e.p):`玩家 ${e.p+1}`}</b>：出 ${cardSm(e.played,R,true)} ${e.took?`配 ${cardSm(e.took,R,true)} 收 <b>${n2(pts(e.played,R)+pts(e.took,R))}</b> 分`:'→ 放到桌面'}`+
       (e.flipped?`<br>翻牌 ${cardSm(e.flipped,R,true)} ${e.flipTook?`配 ${cardSm(e.flipTook,R,true)} 收 <b>${n2(pts(e.flipped,R)+pts(e.flipTook,R))}</b> 分`:'→ 留在桌面'}`:'')+'</div>';
   }
-  const status=over?`<b style="font-size:16px">遊戲結束！${nBest>1?'平手':`玩家 ${scores.indexOf(best)+1} 獲勝`}</b>`
-    :`<span class="lbl">第 ${G.turn+1} 步・輪到 <b>玩家 ${cur+1}</b></span>`;
+  let status;
+  if(over)status=`<b style="font-size:16px">遊戲結束！${nBest>1?'平手':`${G.strats[scores.indexOf(best)]==='human'?pName(scores.indexOf(best)):`玩家 ${scores.indexOf(best)+1}`} 獲勝`}</b>`;
+  else if(human){
+    const nm=pName(cur);
+    status=!PH?`<div class="prompt">輪到 <b>${nm}</b>：請點一張手牌出牌</div>`
+      :PH.phase==='pickTable'?`<div class="prompt">這張牌能配桌面上 ${PH.ms.length} 張牌，請點桌面上<b>要配的那一張</b>（也可以改點別張手牌）</div>`
+      :`<div class="prompt">${nm} 翻到 ${cardSm(PH.ev.flipped,R,true)}，能配桌面上 ${PH.ms.length} 張牌，請點<b>要配的那一張</b></div>`;
+  }else status=`<span class="lbl">第 ${G.turn+1} 步・輪到 <b>${G.strats[cur]==='human'?pName(cur):`玩家 ${cur+1}`}</b></span>`;
+  const tableHTML=G.table.map((c,i)=>{const ch=cardHTML(c,R,hl.has(c.id)&&!pickT.size);return pickT.has(i)?`<span class="pick pickable" data-ti="${i}">${ch}</span>`:ch;}).join('');
   h+=`<div class="center">${status}
     <div style="display:flex;align-items:center;gap:14px;justify-content:center;flex-wrap:wrap">
-      <div><div class="lbl">桌面（海底）${G.table.length} 張</div><div class="tbl">${G.table.map(c=>cardHTML(c,R,hl.has(c.id))).join('')||'<span class="sub">（空）</span>'}</div></div>
+      <div><div class="lbl">桌面（海底）${G.table.length} 張</div><div class="tbl">${tableHTML||'<span class="sub">（空）</span>'}</div></div>
       <div><div class="lbl">牌堆</div>${stock}</div>
     </div>${last}</div>`;
   h+='</div>';
   $('board').innerHTML=h;
-  $('pStep').disabled=over;$('pEnd').disabled=over;$('pAuto').disabled=over;
+  $('board').querySelectorAll('[data-hi]').forEach(el=>el.onclick=()=>{PH=null;humanHand(+el.dataset.hi);});
+  $('board').querySelectorAll('[data-ti]').forEach(el=>el.onclick=()=>{
+    if(PH.phase==='pickTable')applyHand(PH.hi,+el.dataset.ti);else if(PH.phase==='pickFlip')finishFlip(PH.ev,+el.dataset.ti);
+  });
+  const lock=over||human;
+  $('pStep').disabled=lock;$('pEnd').disabled=lock;$('pAuto').disabled=over||(human&&!autoTimer);
 }
 function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null;}$('pAuto').textContent='自動播放';}
 $('pNew').onclick=()=>newPlay(0);$('pStep').onclick=stepPlay;
 $('pAuto').onclick=()=>{if(autoTimer){stopAuto();return;}autoTimer=setInterval(stepPlay,700);$('pAuto').textContent='暫停';};
-$('pEnd').onclick=()=>{stopAuto();while(PG&&!isOver(PG))stepPlay();};
+$('pEnd').onclick=()=>{stopAuto();while(PG&&!isOver(PG)&&!isHumanTurn())stepPlay();renderBoard();};
 $('pShow').onchange=renderBoard;
 
 /* ---------- 大量模擬 ---------- */
@@ -787,6 +953,7 @@ function replayFromSim(gi,i){
     <span class="note">模擬時的分數：${sc.map((v,p)=>`玩家 ${p+1}＝${v}`).join('，')}。按「直接打完」或一步一步打完，分數會完全相同。重播使用模擬當時的規則與計分。</span>`;
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t==='play'));
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='play'));
+  PSRC=`大量模擬重播・${where}`;
   startPlay(S.R,dk,ps,strats.slice(0,P),info);
   try{window.scrollTo(0,0);}catch(e){}
 }
@@ -1063,6 +1230,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
 });
 buildGrid();
 refreshRules();
+setupRecUI();
 </script>
 </body>
 </html>
