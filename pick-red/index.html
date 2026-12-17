@@ -196,8 +196,8 @@ input[type=text]{font:inherit;padding:6px 8px;border:1px solid var(--line);borde
       <label class="f">桌面翻開張數<input type="number" id="rTable" value="4" min="0" max="12"></label>
       <button class="b" id="rDefault">依人數套用常見張數</button>
     </div>
-    <label class="f" style="flex-direction:row;align-items:center;gap:6px;color:var(--ink);margin-top:10px;font-size:15px"><input type="checkbox" id="rSweep"> <b>海底互相配對</b>：這一回合有吃到牌的話，回合結束時，桌上（海底）能互相配對的牌全部收走</label>
-    <p class="note" style="margin:2px 0 0 24px">出牌、翻牌都做完後才檢查一次；能配的全部都收，重疊時（例如 3、7、7）先收分數高的組合。開局翻開的桌面牌本來就成對的話維持原狀，等第一個吃到牌的人觸發。這個規則不改變電腦玩家的出牌策略。</p>
+    <label class="f" style="flex-direction:row;align-items:center;gap:6px;color:var(--ink);margin-top:10px;font-size:15px"><input type="checkbox" id="rSweep"> <b>海底補牌＋互相配對</b>：吃牌後海底不滿桌面張數（例如 4 張）時，從牌堆補翻到滿；補翻後能互相配對的牌也由這位玩家收走</label>
+    <p class="note" style="margin:2px 0 0 24px">順序：① 出一張手牌，能配就收 → ② 翻一張牌，能配就收 → ③ 海底少於桌面張數時，從牌堆補翻到滿 → ④ 海底有能互相配對的牌就全部收走（重疊時例如 3、7、7，先收分數高的組合），收走後回到 ③，直到海底都不能配對或牌堆翻完。沒吃到牌時海底不會少於規定張數，所以不補牌；開局翻開的牌本來就成對的話，等第一次補牌時一起處理。牌堆翻完後只出手牌，不翻也不補。這個規則不改變電腦玩家的出牌策略。</p>
     <p class="note" id="rCheck"></p>
   </div>
 
@@ -208,7 +208,7 @@ input[type=text]{font:inherit;padding:6px 8px;border:1px solid var(--line);borde
         <li>一副 52 張撲克牌（半副牌模式只用你挑的牌），洗牌後每人發手牌，再翻開幾張放在桌面，其餘為牌堆。</li>
         <li>輪到自己時：<b>先出一張手牌</b>，若能和桌面某張牌「配對」就把兩張收走；不能配對就把這張牌放到桌面。</li>
         <li>接著<b>從牌堆翻一張</b>，同樣可以和桌面配對收走，不能配對就留在桌面。牌堆翻完後就只出手牌、不翻牌。</li>
-        <li id="rSweepLi" style="display:none"><b>海底互相配對（已開啟）</b>：這一回合只要有吃到牌，回合結束時，桌上能互相配對的牌全部由這位玩家收走。</li>
+        <li id="rSweepLi" style="display:none"><b>海底補牌（已開啟）</b>：出牌、翻牌後，如果因為吃牌讓海底少於 4 張，就從牌堆補翻到 4 張；補翻後海底能互相配對的牌由這位玩家收走，再繼續補翻，直到海底都不能配對為止。牌堆翻完後就只出牌、不翻牌也不補牌。</li>
         <li>配對方式：A–9 兩張點數<b>加起來是 10</b>（A+9、2+8、3+7、4+6、5+5）；10、J、Q、K 要<b>同點數</b>才能配對。</li>
         <li>所有人手牌出完即結束，依下方「計分設定」計算自己收到的牌的分數，分數最高者獲勝。</li>
       </ol>
@@ -502,18 +502,26 @@ function playTurn(G,R,rng){
     if(ti>=0){const t=G.table.splice(ti,1)[0];G.cap[p].push(f,t);ev.flipTook=t;}
     else G.table.push(f);
   }
-  if(R.sweep&&(ev.took||ev.flipTook))ev.swept=sweepTable(G,R,p);
+  if(R.sweep)ev.swept=sweepTable(G,R,p,ev);
   G.turn++;G.log.push(ev);return ev;
 }
-// 海底互相配對：這回合有吃到牌時，回合結束把桌上能互相配對的牌全部收走（重疊時先收分數高的組合）
-function sweepTable(G,R,p){
-  const got=[];
+// 海底補牌與互相配對：回合中有吃牌讓海底少於規定張數時，從牌堆補翻到滿；
+// 補翻後海底能互相配對的牌全部由這位玩家收走（重疊時先收分數高的組合），收走後再補翻，直到海底都不能配對或牌堆翻完
+function sweepTable(G,R,p,ev){
+  const got=[],add=[],target=R.table;
+  if(!(target>0&&G.table.length<target&&G.stock.length))return got;
   for(;;){
-    let best=null;const T=G.table;
-    for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++)if(canMatch(T[i],T[j])){const v=pts(T[i],R)+pts(T[j],R);if(!best||v>best.v)best={i,j,v};}
-    if(!best)break;
-    const a=T[best.i],b=T[best.j];T.splice(best.j,1);T.splice(best.i,1);G.cap[p].push(a,b);got.push([a,b]);
+    while(G.table.length<target&&G.stock.length){const c=G.stock.pop();G.table.push(c);add.push(c);}
+    let took=false;
+    for(;;){
+      let best=null;const T=G.table;
+      for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++)if(canMatch(T[i],T[j])){const v=pts(T[i],R)+pts(T[j],R);if(!best||v>best.v)best={i,j,v};}
+      if(!best)break;
+      const a=T[best.i],b=T[best.j];T.splice(best.j,1);T.splice(best.i,1);G.cap[p].push(a,b);got.push([a,b]);took=true;
+    }
+    if(!took||!G.stock.length||G.table.length>=target)break;
   }
+  if(ev)ev.refill=add;
   return got;
 }
 const isOver=G=>G.hands.every(h=>h.length===0);
@@ -817,6 +825,7 @@ function logEv(ev){
   let s=`<b>第 ${n} 步・${who(ev.p)}</b>：出 ${mini(ev.played)} `;
   s+=ev.took?`→ 配對 ${mini(ev.took)}，收走 <b>${n2(pts(ev.played,PR)+pts(ev.took,PR))}</b> 分`:'→ 無法配對，放到桌面';
   if(ev.flipped){s+=`；翻牌 ${mini(ev.flipped)} `;s+=ev.flipTook?`→ 配對 ${mini(ev.flipTook)}，收走 <b>${n2(pts(ev.flipped,PR)+pts(ev.flipTook,PR))}</b> 分`:'→ 留在桌面';}
+  if(ev.refill&&ev.refill.length)s+=`；<b style="color:var(--ok)">補翻</b> ${ev.refill.map(mini).join('')}`;
   if(ev.swept&&ev.swept.length)s+=`；<b style="color:var(--ok)">海底配對</b> ${ev.swept.map(([a,b])=>mini(a)+mini(b)).join('、')}，再收 <b>${n2(ev.swept.reduce((t,[a,b])=>t+pts(a,PR)+pts(b,PR),0))}</b> 分`;
   const d=document.createElement('div');d.innerHTML=s;$('log').appendChild(d);$('log').scrollTop=1e9;
   if(isOver(PG)){
@@ -844,7 +853,7 @@ function beginRecord(){
   CUR_REC=null;
   if(!G.strats.includes('human')){saveRec();return;}
   CUR_REC={局號:0,開始時間:new Date().toLocaleString('zh-TW'),牌局來源:PSRC,
-    規則:{人數:R.players,每人手牌:R.hand,桌面張數:R.table,海底互相配對:R.sweep?'開啟':'關閉',牌組:DMODE==='full'?'整副 52 張':`自組 ${DN()} 張：${DECK.map(c=>SYM[c.s]+RT(c.r)).join(' ')}`,計分_沒列出的牌都是0分:scoreMap(R)},
+    規則:{人數:R.players,每人手牌:R.hand,桌面張數:R.table,海底補牌與互相配對:R.sweep?'開啟':'關閉',牌組:DMODE==='full'?'整副 52 張':`自組 ${DN()} 張：${DECK.map(c=>SYM[c.s]+RT(c.r)).join(' ')}`,計分_沒列出的牌都是0分:scoreMap(R)},
     玩家:G.strats.map((s,p)=>({座位:p+1,名稱:s==='human'?pName(p):`電腦${p+1}`,類型:s==='human'?'學生':STRATS[s]})),
     開局:{各家手牌:G.hands.map(h=>h.map(c=>cs(c,R))),桌面:G.table.map(c=>cs(c,R))},
     決策:[],結果:null,完成:false};
@@ -909,7 +918,7 @@ function finishFlip(ev,ti){
 }
 function finishTurn(ev){
   PH=null;
-  if(PR.sweep&&(ev.took||ev.flipTook))ev.swept=sweepTable(PG,PR,ev.p);
+  if(PR.sweep)ev.swept=sweepTable(PG,PR,ev.p,ev);
   PG.turn++;PG.log.push(ev);lastEv=ev;logEv(ev);renderBoard();
   maybeAutoAI();
 }
@@ -951,7 +960,7 @@ function cardSm(c,R,hl){return cardHTML(c,R,hl).replace('class="card ','class="c
 function renderBoard(){
   const G=PG,R=PR;if(!G)return;
   const show=$('pShow').checked,over=isOver(G);
-  const hl=new Set();if(lastEv){[lastEv.played,lastEv.took,lastEv.flipped,lastEv.flipTook].forEach(c=>c&&hl.add(c.id));(lastEv.swept||[]).forEach(pr=>pr.forEach(c=>hl.add(c.id)));}
+  const hl=new Set();if(lastEv){[lastEv.played,lastEv.took,lastEv.flipped,lastEv.flipTook].forEach(c=>c&&hl.add(c.id));(lastEv.swept||[]).forEach(pr=>pr.forEach(c=>hl.add(c.id)));(lastEv.refill||[]).forEach(c=>hl.add(c.id));}
   const cur=over?-1:G.turn%R.players,human=isHumanTurn();
   const nHuman=G.strats.filter(s=>s==='human').length;
   const scores=G.cap.map((_,p)=>scoreOf(G,p,R)),best=Math.max(...scores),nBest=scores.filter(v=>v===best).length;
@@ -982,6 +991,7 @@ function renderBoard(){
     const e=lastEv;
     last=`<div class="last">上一步・<b>${G.strats[e.p]==='human'?pName(e.p):`玩家 ${e.p+1}`}</b>：出 ${cardSm(e.played,R,true)} ${e.took?`配 ${cardSm(e.took,R,true)} 收 <b>${n2(pts(e.played,R)+pts(e.took,R))}</b> 分`:'→ 放到桌面'}`+
       (e.flipped?`<br>翻牌 ${cardSm(e.flipped,R,true)} ${e.flipTook?`配 ${cardSm(e.flipTook,R,true)} 收 <b>${n2(pts(e.flipped,R)+pts(e.flipTook,R))}</b> 分`:'→ 留在桌面'}`:'')+
+      (e.refill&&e.refill.length?`<br>補翻 ${e.refill.map(c=>cardSm(c,R,true)).join('')}`:'')+
       (e.swept&&e.swept.length?`<br>海底配對 ${e.swept.map(([a,b])=>cardSm(a,R,true)+cardSm(b,R,true)).join(' ')} 再收 <b>${n2(e.swept.reduce((t,[a,b])=>t+pts(a,R)+pts(b,R),0))}</b> 分`:'')+'</div>';
   }
   let status;
@@ -1134,7 +1144,7 @@ function showSim(S){
   const st=acc.map(A=>A.scores.map(stats));
   const theo=R.hand*T/DN();
   const desc=seeds?`${D.toLocaleString()} 種牌型 × 每副 ${M} 次 ＝ 每組 ${n.toLocaleString()} 局`:`每組 ${n.toLocaleString()} 局`;
-  const src=seeds?`牌型：從${$('spRange').value==='all'?'全部種子':`種子 ${spRangeVals().lo.toLocaleString()}～${spRangeVals().hi.toLocaleString()}`}中隨機挑選（挑選用的種子 ${S.pick}）`:`牌型：連續洗牌，種子 ${S.baseSeed}`+`；海底互相配對：${R.sweep?'開啟':'關閉'}`;
+  const src=seeds?`牌型：從${$('spRange').value==='all'?'全部種子':`種子 ${spRangeVals().lo.toLocaleString()}～${spRangeVals().hi.toLocaleString()}`}中隨機挑選（挑選用的種子 ${S.pick}）`:`牌型：連續洗牌，種子 ${S.baseSeed}`+`；海底補牌＋互相配對：${R.sweep?'開啟':'關閉'}`;
   let h=`<div class="panel"><h2>結果摘要 <span class="pill">${desc}</span></h2><p class="note">${src}${Gn>1?'；所有策略組都打同一批牌。':''}</p>
   <div class="kpi"><div><b>${theo.toFixed(2)}</b><span>起手紅點理論期望值（${R.hand}×${n2(T)}÷${DN()}）</span></div>
   <div><b>${(acc[0].startRed.reduce((a,b)=>a+b,0)/n/P).toFixed(2)}</b><span>起手紅點模擬平均值</span></div></div>`;
