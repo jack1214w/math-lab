@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>撿紅點模擬器</title>
+<meta name="claude:search" content="撿紅點紙牌遊戲的數學研究工具。可以設定計分、逐步對局、大量模擬勝率與計算排列組合機率。半副牌模式讓學生自己挑選要用的牌、調整每張牌的分數，並儲存、下載或匯入牌組。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -100,6 +101,18 @@ svg text{font-family:"Noto Sans TC",sans-serif}
 #scoreGrid input{width:52px;min-width:0;padding:4px;text-align:center}
 #scoreGrid td,#scoreGrid th{text-align:center;padding:4px}
 #scoreGrid input.nz{background:#fdecea;border-color:#e9a8a4;font-weight:700}
+#scoreGrid td.off{background:#eeeae1}
+#scoreGrid td.off input[type=number]{opacity:.35}
+#scoreGrid .inc{display:block;margin:0 auto 2px;width:18px;height:18px;cursor:pointer}
+.deckbar{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.deckbar label.rad{display:flex;align-items:center;gap:6px;font-weight:500;cursor:pointer}
+#deckPanel{border-color:#e9a8a4}
+#deckPanel textarea{width:100%;height:120px;font:12px/1.5 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}
+input[type=text]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;min-width:160px}
+.rk{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.rk span{background:#faf7f0;border:1px solid var(--line);border-radius:6px;padding:1px 8px;font-size:13px}
+.rk span.z{color:var(--red);border-color:#e9a8a4}
+.ok{color:var(--ok);font-size:13px}
 .pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:#f2eee4;color:var(--muted);margin-left:6px}
 </style>
 </head>
@@ -119,6 +132,62 @@ svg text{font-family:"Noto Sans TC",sans-serif}
 <!-- ============ 規則 ============ -->
 <section id="rules" class="on">
   <div class="panel">
+    <h2>牌組</h2>
+    <div class="deckbar">
+      <label class="rad"><input type="radio" name="dMode" value="full" checked> 整副牌（52 張）</label>
+      <label class="rad"><input type="radio" name="dMode" value="custom"> 半副牌模式（自己組牌）</label>
+      <span class="pill" id="dSize"></span>
+    </div>
+  </div>
+  <div class="panel" id="deckPanel" style="display:none">
+    <h2>半副牌模式：組牌與牌組存檔</h2>
+    <p class="note">在下方「逐張設定」表格裡，每張牌上面的小方框打勾＝這張牌放進牌組，取消＝拿掉。分數照樣可以逐張改。組好後取個名字按「儲存牌組」；要換電腦，就按「下載牌組檔」或「複製牌組代碼」，到新電腦再「匯入牌組」。</p>
+    <h3>1. 快速組牌</h3>
+    <div class="row">
+      <button class="b" id="dHalf">研究三的半副牌（♠＋♦）</button>
+      <button class="b" data-dsuit="S">♠ 整排加入／拿掉</button>
+      <button class="b" data-dsuit="H" style="color:var(--red)">♥ 整排加入／拿掉</button>
+      <button class="b" data-dsuit="D" style="color:var(--red)">♦ 整排加入／拿掉</button>
+      <button class="b" data-dsuit="C">♣ 整排加入／拿掉</button>
+      <button class="b" id="dAll">全部放進來</button>
+    </div>
+    <p class="note">研究三的半副牌：黑桃＋方塊共 26 張；黑桃 A 15 分、方塊 A 10 分、方塊 2～9 依點數、方塊 10～K 各 5 分；手牌 2 人 6 張、3 人 4 張、4 人 3 張，桌面 4 張。</p>
+    <div id="dInfo"></div>
+    <h3>2. 這副牌的手牌張數</h3>
+    <div class="row">
+      <label class="f">2 人每人<input type="number" id="dH2" value="6" min="1" max="26"></label>
+      <label class="f">3 人每人<input type="number" id="dH3" value="4" min="1" max="26"></label>
+      <label class="f">4 人每人<input type="number" id="dH4" value="3" min="1" max="26"></label>
+      <label class="f">桌面張數<input type="number" id="dT" value="4" min="0" max="20"></label>
+      <button class="b p" id="dUse">套用到遊戲設定</button>
+    </div>
+    <p class="note">改了人數時，手牌張數會自動換成這裡的數字。牌堆不夠翻時，遊戲照常進行，只是最後幾回合不翻牌。</p>
+    <h3>3. 儲存與載入（存在這台電腦的瀏覽器）</h3>
+    <div class="row">
+      <label class="f">牌組名稱<input type="text" id="dName" maxlength="30" value="我的半副牌"></label>
+      <button class="b p" id="dSave">儲存牌組</button>
+      <label class="f">已儲存的牌組<select id="dList"></select></label>
+      <button class="b" id="dLoad">載入</button>
+      <button class="b" id="dDel">刪除</button>
+    </div>
+    <div class="row" id="dDelAsk" style="display:none;margin-top:8px">
+      <span class="warn" id="dDelTxt"></span>
+      <button class="b p" id="dDelYes">確定刪除</button>
+      <button class="b" id="dDelNo">取消</button>
+    </div>
+    <h3>4. 換電腦：匯出與匯入</h3>
+    <div class="row">
+      <button class="b" id="dDown" hidden>下載牌組檔</button>
+      <button class="b" id="dCopy">複製牌組代碼</button>
+      <button class="b" id="dShow">顯示牌組代碼</button>
+      <label class="f">匯入牌組檔<input type="file" id="dFile" accept=".json,.txt,application/json,text/plain"></label>
+      <button class="b" id="dPaste">貼上代碼匯入</button>
+    </div>
+    <textarea id="dText" style="display:none" placeholder="把牌組代碼貼在這裡，再按「確定匯入」"></textarea>
+    <div class="row" id="dPasteRow" style="display:none;margin-top:6px"><button class="b p" id="dPasteGo">確定匯入</button></div>
+    <p class="note" id="dMsg">牌組檔是一個 .json 文字檔；複製的代碼也可以貼到記事本存成 .txt，匯入時兩種都可以。</p>
+  </div>
+  <div class="panel">
     <h2>遊戲設定</h2>
     <div class="row">
       <label class="f">玩家人數
@@ -127,6 +196,8 @@ svg text{font-family:"Noto Sans TC",sans-serif}
       <label class="f">桌面翻開張數<input type="number" id="rTable" value="4" min="0" max="12"></label>
       <button class="b" id="rDefault">依人數套用常見張數</button>
     </div>
+    <label class="f" style="flex-direction:row;align-items:center;gap:6px;color:var(--ink);margin-top:10px;font-size:15px"><input type="checkbox" id="rSweep"> <b>海底互相配對</b>：這一回合有吃到牌的話，回合結束時，桌上（海底）能互相配對的牌全部收走</label>
+    <p class="note" style="margin:2px 0 0 24px">出牌、翻牌都做完後才檢查一次；能配的全部都收，重疊時（例如 3、7、7）先收分數高的組合。開局翻開的桌面牌本來就成對的話維持原狀，等第一個吃到牌的人觸發。這個規則不改變電腦玩家的出牌策略。</p>
     <p class="note" id="rCheck"></p>
   </div>
 
@@ -134,9 +205,10 @@ svg text{font-family:"Noto Sans TC",sans-serif}
     <div class="panel">
       <h2>遊戲規則（本模擬器採用）</h2>
       <ol style="margin:0;padding-left:20px">
-        <li>一副 52 張撲克牌，洗牌後每人發手牌，再翻開幾張放在桌面，其餘為牌堆。</li>
+        <li>一副 52 張撲克牌（半副牌模式只用你挑的牌），洗牌後每人發手牌，再翻開幾張放在桌面，其餘為牌堆。</li>
         <li>輪到自己時：<b>先出一張手牌</b>，若能和桌面某張牌「配對」就把兩張收走；不能配對就把這張牌放到桌面。</li>
-        <li>接著<b>從牌堆翻一張</b>，同樣可以和桌面配對收走，不能配對就留在桌面。</li>
+        <li>接著<b>從牌堆翻一張</b>，同樣可以和桌面配對收走，不能配對就留在桌面。牌堆翻完後就只出手牌、不翻牌。</li>
+        <li id="rSweepLi" style="display:none"><b>海底互相配對（已開啟）</b>：這一回合只要有吃到牌，回合結束時，桌上能互相配對的牌全部由這位玩家收走。</li>
         <li>配對方式：A–9 兩張點數<b>加起來是 10</b>（A+9、2+8、3+7、4+6、5+5）；10、J、Q、K 要<b>同點數</b>才能配對。</li>
         <li>所有人手牌出完即結束，依下方「計分設定」計算自己收到的牌的分數，分數最高者獲勝。</li>
       </ol>
@@ -145,7 +217,7 @@ svg text{font-family:"Noto Sans TC",sans-serif}
     <div class="panel">
       <h2>目前計分摘要 <span class="pill" id="totalPts"></span></h2>
       <table class="t" id="ptTable"></table>
-      <p class="note">本班預設：紅色 A 20 分；紅色 2～9 依點數；紅色 10、J、Q、K 10 分；黑色牌 0 分。</p>
+      <p class="note">本班預設：黑桃 A 30 分；紅色 A 20 分；紅色 2～9 依點數；紅色 10、J、Q、K 10 分；其他黑色牌 0 分。全副總分 238 分。</p>
     </div>
   </div>
 
@@ -197,7 +269,7 @@ svg text{font-family:"Noto Sans TC",sans-serif}
       <label class="f" style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="pAutoAI" checked> 學生出完牌後，電腦自動接著出</label>
     </div>
     <p class="note">想讓學生自己出牌：把某位玩家的策略改成「<b>學生（手動）</b>」，輸入名稱，按「重新發牌」。輪到學生時點一張手牌就會出牌；能配桌面上兩張以上時，再點要配的那一張。學生每次出牌都會記錄在下方「學生出牌紀錄」。</p>
-    <p class="note">策略說明：<b>隨機型</b>＝隨便出一張；<b>貪心型</b>＝每次都收分數最高的組合，不能收就丟分數最低的牌；<b>防守型</b>＝跟貪心型一樣收牌，但丟牌時會挑「對手最難拿去配對」的牌。</p>
+    <p class="note">策略說明：<b>隨機型</b>＝隨便出一張；<b>積極型</b>（原貪心型）＝每次都收分數最高的組合，不能收就丟分數最低的牌；<b>保守型</b>＝跟積極型一樣收牌，但丟牌時「安全第一」：先丟對手最難拿去配對的牌，一樣安全才丟分數低的；<b>混合型</b>（原防守型）＝跟積極型一樣收牌，丟牌時先丟分數低的，同分再挑對手最難配對的。</p>
   </div>
   <div class="panel" id="replayInfo" style="display:none;background:#fdf3e1;border-color:#ecd3a3"></div>
   <div class="felt" id="board"></div>
@@ -259,15 +331,15 @@ svg text{font-family:"Noto Sans TC",sans-serif}
     <p class="note">用目前的計分設定和桌面張數，分別模擬 2、3、4 人的牌局，比較拿 0 分的機率。</p>
     <div class="row">
       <label class="f" style="flex-direction:row;align-items:center;gap:4px;color:var(--ink)"><input type="checkbox" id="zc2" checked> 2 人</label>
-      <label class="f">2 人手牌<input type="number" id="zcH2" value="12" min="1" max="24" style="min-width:60px;width:70px"></label>
+      <label class="f">2 人手牌<input type="number" id="zcH2" value="12" min="1" max="26" style="min-width:60px;width:70px"></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:4px;color:var(--ink)"><input type="checkbox" id="zc3" checked> 3 人</label>
-      <label class="f">3 人手牌<input type="number" id="zcH3" value="8" min="1" max="16" style="min-width:60px;width:70px"></label>
+      <label class="f">3 人手牌<input type="number" id="zcH3" value="8" min="1" max="26" style="min-width:60px;width:70px"></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:4px;color:var(--ink)"><input type="checkbox" id="zc4" checked> 4 人</label>
-      <label class="f">4 人手牌<input type="number" id="zcH4" value="6" min="1" max="12" style="min-width:60px;width:70px"></label>
+      <label class="f">4 人手牌<input type="number" id="zcH4" value="6" min="1" max="26" style="min-width:60px;width:70px"></label>
     </div>
     <div class="row" style="margin-top:8px">
       <label class="f">每種人數模擬局數<select id="zcN"><option>1000</option><option selected>10000</option><option>50000</option><option>100000</option></select></label>
-      <label class="f">所有玩家的策略<select id="zcStrat"><option value="random">隨機型</option><option value="greedy" selected>貪心型</option><option value="smart">防守型</option></select></label>
+      <label class="f">所有玩家的策略<select id="zcStrat"><option value="random">隨機型</option><option value="greedy" selected>積極型</option><option value="safe">保守型</option><option value="smart">混合型</option></select></label>
       <label class="f">隨機種子<input type="number" id="zcSeed" value="1"></label>
       <button class="b p" id="zcRun">開始比較</button>
     </div>
@@ -301,12 +373,13 @@ svg text{font-family:"Noto Sans TC",sans-serif}
     <div class="row">
       <label class="f">想研究的牌
         <select id="hPreset">
-          <option value="2">紅色 A（2 張）</option>
-          <option value="26">紅色牌（26 張）</option>
-          <option value="16">紅色 2～9（16 張）</option>
-          <option value="8">紅色 10～K（8 張）</option>
-          <option value="4">某一個點數，例如所有 K（4 張）</option>
-          <option value="13">紅心（13 張）</option>
+          <option value="rA">紅色 A</option>
+          <option value="red">紅色牌</option>
+          <option value="r29">紅色 2～9</option>
+          <option value="r10">紅色 10～K</option>
+          <option value="K">某一個點數，例如所有 K</option>
+          <option value="H">紅心</option>
+          <option value="pts">有分數的牌</option>
           <option value="custom">自訂</option>
         </select></label>
       <label class="f">牌的總數 N<input type="number" id="hN" value="52" min="1" max="52"></label>
@@ -321,7 +394,7 @@ svg text{font-family:"Noto Sans TC",sans-serif}
     <div class="row">
       <label class="f">桌面翻開張數 t<input type="number" id="mT" value="4" min="0" max="20"></label>
     </div>
-    <p class="note">假設：我手上拿著某一張牌，只看這張牌，其他 51 張都還沒看過。桌面翻開 t 張，至少有一張能跟它配對的機率是多少？</p>
+    <p class="note">假設：我手上拿著某一張牌，只看這張牌，其他牌都還沒看過。桌面翻開 t 張，至少有一張能跟它配對的機率是多少？</p>
     <div id="mOut"></div>
   </div>
 </section>
@@ -334,14 +407,14 @@ const SUITS=['S','H','D','C'];
 const SYM={S:'♠',H:'♥',D:'♦',C:'♣'};
 const RT=r=>({1:'A',11:'J',12:'Q',13:'K'})[r]||String(r);
 const isRed=c=>c.s==='H'||c.s==='D';
-const STRATS={random:'隨機型',greedy:'貪心型',smart:'防守型'};
+const STRATS={random:'隨機型',greedy:'積極型',safe:'保守型',smart:'混合型'};
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
 const $=id=>document.getElementById(id);
 
 /* 計分表：SCORE['H9'] = 9 ... */
 const PRESETS={
-  class:(s,r)=>s==='H'||s==='D'?(r===1?20:r<=9?r:10):0,
-  common:(s,r)=>s==='H'||s==='D'?(r===1?20:r<=8?r:10):0,
+  class:(s,r)=>s==='H'||s==='D'?(r===1?20:r<=9?r:10):(s==='S'&&r===1?30:0),
+  common:(s,r)=>s==='H'||s==='D'?(r===1?20:r<=8?r:10):(s==='S'&&r===1?30:0),
   face:(s,r)=>s==='H'||s==='D'?r:0,
   zero:()=>0
 };
@@ -349,16 +422,22 @@ let SCORE={};
 function applyPreset(name){for(const s of SUITS)for(let r=1;r<=13;r++)SCORE[s+r]=PRESETS[name](s,r);}
 applyPreset('class');
 function getRules(){
-  return{players:+$('rPlayers').value,hand:+$('rHand').value,table:+$('rTable').value,score:{...SCORE}};
+  return{players:+$('rPlayers').value,hand:+$('rHand').value,table:+$('rTable').value,score:{...SCORE},sweep:!!($('rSweep')&&$('rSweep').checked)};
 }
 function pts(c,R){return R.score[c.id]||0;}
 const n2=v=>Math.round(v*100)/100;
 function canMatch(a,b){return a.r>=10?a.r===b.r:a.r+b.r===10;}
 function partnerRanks(r){return r>=10?[r]:[10-r];}
-function deck(){const d=[];for(const s of SUITS)for(let r=1;r<=13;r++)d.push({s,r,id:s+r});return d;}
+const ALL_IDS=[];for(const s of SUITS)for(let r=1;r<=13;r++)ALL_IDS.push(s+r);
+let DMODE='full',INCL=new Set(ALL_IDS),DECK=[];
+function rebuildDeck(){DECK=[];for(const s of SUITS)for(let r=1;r<=13;r++)if(INCL.has(s+r))DECK.push({s,r,id:s+r});}
+rebuildDeck();
+function deck(){return DECK.slice();}
+const DN=()=>DECK.length;
+const deckWord=()=>DMODE==='full'?'全副':'牌組';
 function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function totalPts(R){return deck().reduce((s,c)=>s+pts(c,R),0);}
-function validRules(R){return 2*R.players*R.hand+R.table<=52 && R.hand>0;}
+function validRules(R){return R.players*R.hand+R.table<=DN() && R.hand>0;}
 
 /* ---------- 遊戲引擎 ---------- */
 function mix(seed,rep){let h=(seed>>>0)^Math.imul((rep+1)>>>0,0x9E3779B9);h=Math.imul(h^h>>>16,0x85EBCA6B);h=Math.imul(h^h>>>13,0xC2B2AE35);return(h^h>>>16)>>>0;}
@@ -395,8 +474,9 @@ function chooseHand(strat,G,p,R,rng){
   // 無法配對：丟牌
   let pick=0,score=Infinity;
   hand.forEach((h,hi)=>{
-    let s=pts(h,R)*100;
-    if(strat==='smart')s+=unseenPartners(h,G,p)*10; // 越少人能配越安全
+    let s;
+    if(strat==='safe')s=unseenPartners(h,G,p)*1000+pts(h,R)*10; // 保守型：先看安全（越少人能配越安全），再看分數
+    else{s=pts(h,R)*100;if(strat==='smart')s+=unseenPartners(h,G,p)*10;} // 混合型：先看分數，同分再看安全
     s+=rng()*0.5;
     if(s<score){score=s;pick=hi;}
   });
@@ -422,7 +502,19 @@ function playTurn(G,R,rng){
     if(ti>=0){const t=G.table.splice(ti,1)[0];G.cap[p].push(f,t);ev.flipTook=t;}
     else G.table.push(f);
   }
+  if(R.sweep&&(ev.took||ev.flipTook))ev.swept=sweepTable(G,R,p);
   G.turn++;G.log.push(ev);return ev;
+}
+// 海底互相配對：這回合有吃到牌時，回合結束把桌上能互相配對的牌全部收走（重疊時先收分數高的組合）
+function sweepTable(G,R,p){
+  const got=[];
+  for(;;){
+    let best=null;const T=G.table;
+    for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++)if(canMatch(T[i],T[j])){const v=pts(T[i],R)+pts(T[j],R);if(!best||v>best.v)best={i,j,v};}
+    if(!best)break;
+    const a=T[best.i],b=T[best.j];T.splice(best.j,1);T.splice(best.i,1);G.cap[p].push(a,b);got.push([a,b]);
+  }
+  return got;
 }
 const isOver=G=>G.hands.every(h=>h.length===0);
 const scoreOf=(G,p,R)=>G.cap[p].reduce((s,c)=>s+pts(c,R),0);
@@ -432,37 +524,48 @@ const DEF={2:12,3:8,4:6};
 function refreshRules(){
   const R=getRules();
   const need=2*R.players*R.hand+R.table;
-  $('rCheck').innerHTML=validRules(R)
-    ?`需要的牌：手牌 ${R.players}×${R.hand} ＋ 桌面 ${R.table} ＋ 翻牌 ${R.players}×${R.hand} ＝ ${need} 張（共 52 張）✔`
-    :`<span class="warn">張數不夠：需要 ${need} 張，超過 52 張。請減少手牌或桌面張數。</span>`;
-  $('totalPts').textContent='全副總分 '+n2(totalPts(R))+' 分';
+  const N=DN(),deal=R.players*R.hand+R.table;
+  $('rCheck').innerHTML=!validRules(R)
+    ?`<span class="warn">張數不夠：發手牌和桌面就要 ${deal} 張，但牌只有 ${N} 張。請減少手牌或桌面張數。</span>`
+    :need<=N?`需要的牌：手牌 ${R.players}×${R.hand} ＋ 桌面 ${R.table} ＋ 翻牌 ${R.players}×${R.hand} ＝ ${need} 張（共 ${N} 張）✔`
+    :`手牌 ${R.players}×${R.hand} ＋ 桌面 ${R.table} ＝ ${deal} 張，牌堆剩 ${N-deal} 張，只夠翻 ${N-deal} 次（共 ${N} 張）。<b>最後 ${need-N} 回合不翻牌</b>，遊戲照常進行。`;
+  $('totalPts').textContent=deckWord()+'總分 '+n2(totalPts(R))+' 分';
+  $('dSize').textContent=`目前 ${N} 張・總分 ${n2(totalPts(R))} 分`;
   const NAME={S:'♠ 黑桃',H:'♥ 紅心',D:'♦ 方塊',C:'♣ 梅花'};
   let rows='';
   for(const s of SUITS){
-    let sum=0,cnt=0;for(let r=1;r<=13;r++){const v=SCORE[s+r]||0;sum+=v;if(v)cnt++;}
+    let sum=0,cnt=0;for(let r=1;r<=13;r++){if(!INCL.has(s+r))continue;const v=SCORE[s+r]||0;sum+=v;if(v)cnt++;}
     rows+=`<tr><td>${NAME[s]}</td><td>${cnt} 張</td><td>${n2(sum)}</td></tr>`;
   }
-  const allCnt=Object.values(SCORE).filter(v=>v).length;
+  const allCnt=DECK.filter(c=>SCORE[c.id]).length;
   $('ptTable').innerHTML='<tr><th>花色</th><th>有分數的牌</th><th>小計</th></tr>'+rows+
     `<tr><td><b>合計</b></td><td>${allCnt} 張</td><td><b>${n2(totalPts(R))}</b></td></tr>`;
   updateGridTotals();
+  renderDeckInfo();
   buildStratSelectors();
   $('eH').value=R.hand;$('hn').value=R.hand;$('mT').value=R.table;
+  if($('hPreset').value!=='custom')$('hPreset').onchange();
   renderCalc();
 }
 ['rPlayers','rHand','rTable'].forEach(id=>$(id).addEventListener('input',refreshRules));
+$('rSweep').addEventListener('change',()=>{PG=null;$('rSweepLi').style.display=$('rSweep').checked?'':'none';refreshRules();});
 
 /* ---------- 計分設定 ---------- */
 function buildGrid(){
   let h='<tr><th>花色</th>'+[...Array(13)].map((_,i)=>`<th>${RT(i+1)}</th>`).join('')+'<th>小計</th></tr>';
   for(const s of SUITS){
     h+=`<tr><th style="color:${s==='H'||s==='D'?'var(--red)':'var(--ink)'};font-size:18px">${SYM[s]}</th>`;
-    for(let r=1;r<=13;r++)h+=`<td><input type="number" step="any" data-id="${s+r}" value="${SCORE[s+r]}" class="${SCORE[s+r]?'nz':''}"></td>`;
+    for(let r=1;r<=13;r++){const id=s+r,on=INCL.has(id);
+      h+=`<td class="${on?'':'off'}">${DMODE==='custom'?`<input type="checkbox" class="inc" data-inc="${id}" ${on?'checked':''} aria-label="${SYM[s]}${RT(r)} 放進牌組">`:''}<input type="number" step="any" data-id="${id}" value="${SCORE[id]}" class="${SCORE[id]?'nz':''}"></td>`;}
     h+=`<td><b id="gt${s}"></b></td></tr>`;
   }
   h+='<tr><th>小計</th>'+[...Array(13)].map((_,i)=>`<td><b id="gr${i+1}"></b></td>`).join('')+'<td><b id="gtAll" style="color:var(--red)"></b></td></tr>';
   $('scoreGrid').innerHTML=h;
-  $('scoreGrid').querySelectorAll('input').forEach(inp=>inp.addEventListener('input',()=>{
+  $('scoreGrid').querySelectorAll('input.inc').forEach(cb=>cb.addEventListener('change',()=>{
+    if(cb.checked)INCL.add(cb.dataset.inc);else INCL.delete(cb.dataset.inc);
+    cb.parentElement.classList.toggle('off',!cb.checked);deckChanged();
+  }));
+  $('scoreGrid').querySelectorAll('input[type=number]').forEach(inp=>inp.addEventListener('input',()=>{
     const v=parseFloat(inp.value);SCORE[inp.dataset.id]=isNaN(v)?0:v;inp.classList.toggle('nz',!!SCORE[inp.dataset.id]);
     PG=null;refreshRules();
   }));
@@ -471,8 +574,9 @@ function buildGrid(){
 function updateGridTotals(){
   if(!$('gtAll'))return;
   let all=0;
-  for(const s of SUITS){let t=0;for(let r=1;r<=13;r++)t+=SCORE[s+r]||0;$('gt'+s).textContent=n2(t);all+=t;}
-  for(let r=1;r<=13;r++){let t=0;for(const s of SUITS)t+=SCORE[s+r]||0;$('gr'+r).textContent=n2(t);}
+  const sc=id=>INCL.has(id)?SCORE[id]||0:0;
+  for(const s of SUITS){let t=0;for(let r=1;r<=13;r++)t+=sc(s+r);$('gt'+s).textContent=n2(t);all+=t;}
+  for(let r=1;r<=13;r++){let t=0;for(const s of SUITS)t+=sc(s+r);$('gr'+r).textContent=n2(t);}
   $('gtAll').textContent=n2(all);
 }
 function scoreChanged(msg){buildGrid();PG=null;refreshRules();if(msg)$('bMsg').textContent=msg;}
@@ -490,8 +594,167 @@ $('bApply').onclick=()=>{
   scoreChanged(`已設定：${suits.map(s=>SYM[s]).join('')} ${RT(a)}～${RT(b)}，${desc}（共 ${suits.length*(b-a+1)} 張）`);
 };
 $('bMode').onchange=()=>{$('bValBox').style.display=$('bMode').value==='face'?'none':'';};
-$('rPlayers').addEventListener('change',()=>{$('rHand').value=DEF[$('rPlayers').value];refreshRules();});
-$('rDefault').onclick=()=>{$('rHand').value=DEF[$('rPlayers').value];$('rTable').value=4;refreshRules();};
+const curDef=P=>DMODE==='custom'?(+$('dH'+P).value||1):DEF[P];
+const curTable=()=>DMODE==='custom'?(+$('dT').value||0):4;
+$('rPlayers').addEventListener('change',()=>{$('rHand').value=curDef($('rPlayers').value);refreshRules();});
+$('rDefault').onclick=()=>{$('rHand').value=curDef($('rPlayers').value);$('rTable').value=curTable();refreshRules();};
+// ===== 半副牌模式：自組牌組、計分、存檔、匯入匯出 =====
+const DKEY='pickred_decks_v1';
+let FULL_SCORE=null,CUSTOM=null;
+function deckChanged(){
+  rebuildDeck();PG=null;
+  for(const P of [2,3,4])$('zcH'+P).value=curDef(P);
+  $('cN').value=DN();
+  refreshRules();
+}
+function setMode(m,silent){
+  if(m===DMODE)return;
+  if(m==='custom'){
+    FULL_SCORE={...SCORE};
+    if(CUSTOM){INCL=new Set(CUSTOM.incl);Object.assign(SCORE,CUSTOM.score);}
+    else halfPreset();
+  }else{
+    CUSTOM={incl:[...INCL],score:{...SCORE}};
+    INCL=new Set(ALL_IDS);if(FULL_SCORE)Object.assign(SCORE,FULL_SCORE);
+  }
+  DMODE=m;
+  document.querySelector(`input[name=dMode][value=${m}]`).checked=true;
+  $('deckPanel').style.display=m==='custom'?'':'none';
+  buildGrid();useHands();
+  if(!silent)$('bMsg').textContent=m==='custom'?'已切換到半副牌模式：在表格的小方框選牌。':'已回到整副 52 張。';
+}
+function halfPreset(){
+  INCL=new Set();for(let r=1;r<=13;r++){INCL.add('S'+r);INCL.add('D'+r);}
+  for(let r=1;r<=13;r++){SCORE['S'+r]=r===1?15:0;SCORE['D'+r]=r===1?10:r<=9?r:5;}
+  $('dH2').value=6;$('dH3').value=4;$('dH4').value=3;$('dT').value=4;$('dName').value='研究三半副牌';
+}
+function useHands(){
+  $('rHand').value=curDef($('rPlayers').value);$('rTable').value=curTable();deckChanged();
+}
+function renderDeckInfo(){
+  const box=$('dInfo');if(!box)return;
+  if(DMODE!=='custom'){box.innerHTML='';return;}
+  const bySuit=SUITS.map(s=>SYM[s]+' '+DECK.filter(c=>c.s===s).length).join('、');
+  let chips='';
+  for(let r=1;r<=13;r++){
+    const n=DECK.filter(c=>c.r===r).length;if(!n)continue;
+    const mine=DECK.find(c=>c.r===r),m=DECK.filter(c=>c.id!==mine.id&&canMatch(mine,c)).length;
+    chips+=`<span class="${m?'':'z'}" title="${m?'可以配對的牌有 '+m+' 張':'這副牌裡沒有能和它配對的牌'}">${RT(r)} × ${n}</span>`;
+  }
+  const lonely=[];for(let r=1;r<=13;r++){const mine=DECK.find(c=>c.r===r);if(mine&&!DECK.some(c=>c.id!==mine.id&&canMatch(mine,c)))lonely.push(RT(r));}
+  box.innerHTML=`<p class="note" style="margin:8px 0 0">目前 <b>${DN()} 張</b>（${bySuit}），總分 <b>${n2(totalPts(getRules()))}</b> 分。各點數張數：</p><div class="rk">${chips||'<span class="z">還沒有選牌</span>'}</div>`+
+    (lonely.length?`<p class="warn" style="font-size:13px;margin:0">注意：${lonely.join('、')} 在這副牌裡找不到可以配對的牌，出了只能留在桌上。</p>`:'')+
+    (DN()<2?'<p class="warn" style="font-size:13px;margin:0">牌組至少要 2 張牌。</p>':'');
+}
+document.querySelectorAll('input[name=dMode]').forEach(r=>r.onchange=()=>{if(r.checked)setMode(r.value);});
+$('dHalf').onclick=()=>{halfPreset();buildGrid();useHands();$('dMsg').textContent='已套用研究三的半副牌（♠＋♦ 26 張）。';};
+document.querySelectorAll('[data-dsuit]').forEach(b=>b.onclick=()=>{
+  const s=b.dataset.dsuit,ids=[];for(let r=1;r<=13;r++)ids.push(s+r);
+  const all=ids.every(id=>INCL.has(id));ids.forEach(id=>all?INCL.delete(id):INCL.add(id));
+  buildGrid();deckChanged();$('dMsg').textContent=(all?'已拿掉 ':'已加入 ')+SYM[s]+' 13 張。';
+});
+$('dAll').onclick=()=>{INCL=new Set(ALL_IDS);buildGrid();deckChanged();$('dMsg').textContent='52 張都放進來了，可以再逐張拿掉。';};
+for(const id of ['dH2','dH3','dH4','dT'])$(id).addEventListener('change',()=>{for(const P of [2,3,4])$('zcH'+P).value=curDef(P);});
+$('dUse').onclick=()=>{useHands();$('dMsg').textContent=`已套用：${$('rPlayers').value} 人每人 ${$('rHand').value} 張、桌面 ${$('rTable').value} 張。`;};
+
+// --- 牌組資料
+function deckObj(){
+  const score={};for(const c of DECK)score[c.id]=SCORE[c.id]||0;
+  return{app:'撿紅點模擬器',kind:'deck',v:1,name:deckName(),cards:DECK.map(c=>c.id),score,table:+$('dT').value||0,
+    hands:{2:+$('dH2').value||1,3:+$('dH3').value||1,4:+$('dH4').value||1}};
+}
+function deckName(){return ($('dName').value||'').trim().slice(0,30)||'未命名牌組';}
+function cleanDeck(o){
+  if(!o||typeof o!=='object'||o.kind!=='deck'||!Array.isArray(o.cards))throw new Error('這不是撿紅點模擬器的牌組資料。');
+  const seen=new Set(),cards=[];
+  for(const id of o.cards){
+    if(typeof id!=='string'||!/^[SHDC]([1-9]|1[0-3])$/.test(id))throw new Error('牌組裡有看不懂的牌。');
+    if(!seen.has(id)){seen.add(id);cards.push(id);}
+  }
+  if(cards.length<2)throw new Error('牌組至少要 2 張牌。');
+  const score={},sc=o.score&&typeof o.score==='object'?o.score:{};
+  for(const id of cards){const v=Number(sc[id]??0);if(!Number.isFinite(v)||Math.abs(v)>10000)throw new Error('有一張牌的分數不正確。');score[id]=v;}
+  const int=(v,a,b,d)=>{v=Math.round(Number(v));return Number.isFinite(v)&&v>=a&&v<=b?v:d;};
+  const h=o.hands&&typeof o.hands==='object'?o.hands:{};
+  const name=String(o.name??'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,30)||'匯入的牌組';
+  return{app:'撿紅點模擬器',kind:'deck',v:1,name,cards,score,table:int(o.table,0,20,4),hands:{2:int(h[2],1,26,6),3:int(h[3],1,26,4),4:int(h[4],1,26,3)}};
+}
+function loadDeck(o){
+  if(DMODE!=='custom')setMode('custom',true);
+  INCL=new Set(o.cards);for(const id of o.cards)SCORE[id]=o.score[id];
+  $('dH2').value=o.hands[2];$('dH3').value=o.hands[3];$('dH4').value=o.hands[4];$('dT').value=o.table;$('dName').value=o.name;
+  buildGrid();useHands();
+}
+function readSaved(){try{const a=JSON.parse(localStorage.getItem(DKEY)||'[]');return Array.isArray(a)?a.map(x=>{try{return cleanDeck(x);}catch(e){return null;}}).filter(Boolean):[];}catch(e){return [];}}
+function writeSaved(a){try{localStorage.setItem(DKEY,JSON.stringify(a));return true;}catch(e){$('dMsg').textContent='這個瀏覽器不能存檔，請改用「下載牌組檔」或「複製牌組代碼」保存。';return false;}}
+function fillList(sel){
+  const a=readSaved(),L=$('dList');L.innerHTML='';
+  if(!a.length){const o=document.createElement('option');o.value='';o.textContent='（還沒有存過）';L.appendChild(o);return;}
+  a.forEach(d=>{const o=document.createElement('option');o.value=d.name;o.textContent=`${d.name}（${d.cards.length} 張）`;L.appendChild(o);});
+  if(sel)L.value=sel;
+}
+let ASK=null;
+function ask(text,yes){$('dDelTxt').textContent=text;$('dDelAsk').style.display='';ASK=yes;}
+$('dDelYes').onclick=()=>{$('dDelAsk').style.display='none';const f=ASK;ASK=null;if(f)f();};
+$('dDelNo').onclick=()=>{$('dDelAsk').style.display='none';ASK=null;$('dMsg').textContent='已取消。';};
+function saveDeck(o,msg){
+  const a=readSaved(),i=a.findIndex(d=>d.name===o.name);
+  if(i>=0)a[i]=o;else a.push(o);
+  if(writeSaved(a)){fillList(o.name);$('dMsg').textContent=msg||`已儲存「${o.name}」（${o.cards.length} 張）。`;}
+}
+$('dSave').onclick=()=>{
+  if(DN()<2){$('dMsg').textContent='牌組至少要 2 張牌才能儲存。';return;}
+  const o=cleanDeck(deckObj());
+  if(readSaved().some(d=>d.name===o.name))ask(`已經有叫「${o.name}」的牌組，要用現在的設定覆蓋它嗎？`,()=>saveDeck(o));
+  else saveDeck(o);
+};
+$('dLoad').onclick=()=>{const d=readSaved().find(x=>x.name===$('dList').value);if(!d){$('dMsg').textContent='請先選一個已儲存的牌組。';return;}loadDeck(d);$('dMsg').textContent=`已載入「${d.name}」。`;};
+$('dDel').onclick=()=>{const n=$('dList').value;if(!n){$('dMsg').textContent='請先選一個已儲存的牌組。';return;}
+  ask(`要刪除「${n}」嗎？刪除後無法復原。`,()=>{if(writeSaved(readSaved().filter(d=>d.name!==n))){fillList();$('dMsg').textContent=`已刪除「${n}」。`;}});};
+
+// --- 匯出
+const deckCode=()=>JSON.stringify(cleanDeck(deckObj()));
+let DL=null;
+(async()=>{try{if(typeof claude!=='undefined'&&claude.use){DL=await claude.use('downloads');}}catch(e){DL=null;}$('dDown').hidden=!DL;})();
+$('dDown').onclick=async()=>{
+  if(DN()<2){$('dMsg').textContent='牌組至少要 2 張牌。';return;}
+  const o=cleanDeck(deckObj()),fn=('撿紅點牌組_'+o.name).replace(/[\\/:*?"<>|\s]+/g,'_')+'.json';
+  try{await DL.save({filename:fn,data:JSON.stringify(o,null,1)});$('dMsg').textContent=`已下載「${fn}」。換電腦時用「匯入牌組檔」選這個檔案就好。`;}
+  catch(e){$('dMsg').textContent=e&&e.code==='declined'?'已取消下載。':'下載沒有成功，可以改用「複製牌組代碼」。';}
+};
+$('dCopy').onclick=()=>{
+  if(DN()<2){$('dMsg').textContent='牌組至少要 2 張牌。';return;}
+  const code=deckCode();
+  const show=()=>{const t=$('dText');t.style.display='';t.readOnly=true;t.value=code;t.select();$('dPasteRow').style.display='none';};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(code).then(()=>{$('dMsg').textContent='已複製牌組代碼。可以貼到記事本、Google 文件或傳給自己，換電腦後用「貼上代碼匯入」。';},
+      ()=>{show();$('dMsg').textContent='沒辦法自動複製，代碼已顯示在下方並選取好了，請按 Ctrl＋C（Mac 按 ⌘＋C）複製。';});
+  }else{show();$('dMsg').textContent='代碼已顯示在下方並選取好了，請按 Ctrl＋C（Mac 按 ⌘＋C）複製。';}
+};
+$('dShow').onclick=()=>{
+  if(DN()<2){$('dMsg').textContent='牌組至少要 2 張牌。';return;}
+  const t=$('dText');t.style.display='';t.readOnly=true;t.value=deckCode();t.select();$('dPasteRow').style.display='none';
+  $('dMsg').textContent='這就是牌組代碼，可以複製起來保存。';
+};
+// --- 匯入
+function importText(txt){
+  let o;
+  try{o=cleanDeck(JSON.parse(String(txt).trim()));}
+  catch(e){$('dMsg').textContent='匯入失敗：'+(e instanceof SyntaxError?'內容不是完整的牌組代碼，請確認有整段複製（從 { 到 }）。':e.message);return;}
+  const a=readSaved();let name=o.name;
+  if(a.some(d=>d.name===name)){let k=2;while(a.some(d=>d.name===`${o.name}（匯入${k>2?k-1:''}）`))k++;name=`${o.name}（匯入${k>2?k-1:''}）`;}
+  o.name=name;loadDeck(o);saveDeck(o,`已匯入並儲存「${o.name}」（${o.cards.length} 張），現在就是用這副牌。`);
+}
+$('dFile').onchange=()=>{
+  const f=$('dFile').files[0];if(!f)return;
+  if(f.size>100000){$('dMsg').textContent='檔案太大，不像是牌組檔。';$('dFile').value='';return;}
+  const rd=new FileReader();rd.onload=()=>{importText(rd.result);$('dFile').value='';};
+  rd.onerror=()=>{$('dMsg').textContent='讀不到這個檔案。';};rd.readAsText(f);
+};
+$('dPaste').onclick=()=>{const t=$('dText');t.style.display='';t.readOnly=false;t.value='';t.focus();$('dPasteRow').style.display='';$('dMsg').textContent='把牌組代碼貼進下方方框，再按「確定匯入」。';};
+$('dPasteGo').onclick=()=>{const v=$('dText').value;if(!v.trim()){$('dMsg').textContent='方框是空的。';return;}importText(v);};
+fillList();
+
 
 function buildStratSelectors(){
   const R=getRules();
@@ -554,6 +817,7 @@ function logEv(ev){
   let s=`<b>第 ${n} 步・${who(ev.p)}</b>：出 ${mini(ev.played)} `;
   s+=ev.took?`→ 配對 ${mini(ev.took)}，收走 <b>${n2(pts(ev.played,PR)+pts(ev.took,PR))}</b> 分`:'→ 無法配對，放到桌面';
   if(ev.flipped){s+=`；翻牌 ${mini(ev.flipped)} `;s+=ev.flipTook?`→ 配對 ${mini(ev.flipTook)}，收走 <b>${n2(pts(ev.flipped,PR)+pts(ev.flipTook,PR))}</b> 分`:'→ 留在桌面';}
+  if(ev.swept&&ev.swept.length)s+=`；<b style="color:var(--ok)">海底配對</b> ${ev.swept.map(([a,b])=>mini(a)+mini(b)).join('、')}，再收 <b>${n2(ev.swept.reduce((t,[a,b])=>t+pts(a,PR)+pts(b,PR),0))}</b> 分`;
   const d=document.createElement('div');d.innerHTML=s;$('log').appendChild(d);$('log').scrollTop=1e9;
   if(isOver(PG)){
     stopAuto();
@@ -573,14 +837,14 @@ function saveRec(){try{localStorage.setItem('pickred_rec_v1',JSON.stringify(REC)
 const cs=(c,R)=>`${SYM[c.s]}${RT(c.r)}(${n2(pts(c,R))})`;
 const pName=p=>{const el=$('pName'+p);const v=el&&el.value.trim();return v||`玩家 ${p+1}`;};
 function isHumanTurn(){return !!(PG&&!isOver(PG)&&PG.strats[PG.turn%PR.players]==='human');}
-function scoreMap(R){const m={};for(const s of SUITS)for(let r=1;r<=13;r++){const v=R.score[s+r]||0;if(v)m[SYM[s]+RT(r)]=v;}return m;}
+function scoreMap(R){const m={};for(const c of DECK){const v=R.score[c.id]||0;if(v)m[SYM[c.s]+RT(c.r)]=v;}return m;}
 function beginRecord(){
   const G=PG,R=PR;
   if(CUR_REC&&!CUR_REC.決策.length){const k=REC.games.indexOf(CUR_REC);if(k>=0)REC.games.splice(k,1);}
   CUR_REC=null;
   if(!G.strats.includes('human')){saveRec();return;}
   CUR_REC={局號:0,開始時間:new Date().toLocaleString('zh-TW'),牌局來源:PSRC,
-    規則:{人數:R.players,每人手牌:R.hand,桌面張數:R.table,計分_沒列出的牌都是0分:scoreMap(R)},
+    規則:{人數:R.players,每人手牌:R.hand,桌面張數:R.table,海底互相配對:R.sweep?'開啟':'關閉',牌組:DMODE==='full'?'整副 52 張':`自組 ${DN()} 張：${DECK.map(c=>SYM[c.s]+RT(c.r)).join(' ')}`,計分_沒列出的牌都是0分:scoreMap(R)},
     玩家:G.strats.map((s,p)=>({座位:p+1,名稱:s==='human'?pName(p):`電腦${p+1}`,類型:s==='human'?'學生':STRATS[s]})),
     開局:{各家手牌:G.hands.map(h=>h.map(c=>cs(c,R))),桌面:G.table.map(c=>cs(c,R))},
     決策:[],結果:null,完成:false};
@@ -598,7 +862,7 @@ function recHand(p,hi,ti){
     手牌:hand.map(x=>cs(x,R)),桌面:G.table.map(x=>cs(x,R)),牌堆剩:G.stock.length,
     目前分數:G.cap.map((_,q)=>n2(scoreOf(G,q,R))),各家已收的分數牌:G.cap.map(a=>a.filter(x=>pts(x,R)!==0).map(x=>cs(x,R))),
     能配對的手牌:opts,選擇:me,這步得分:ti>=0?n2(pts(c,R)+pts(G.table[ti],R)):0,
-    貪心型會選:g,防守型會選:d,和貪心型相同:same(me,g),和防守型相同:same(me,d)});
+    積極型會選:g,混合型會選:d,和積極型相同:same(me,g),和混合型相同:same(me,d)});
   saveRec();
 }
 function recFlip(ev,ti){
@@ -607,7 +871,7 @@ function recFlip(ev,ti){
   const ms=G.table.filter(t=>canMatch(ev.flipped,t));
   CUR_REC.決策.push({步:G.turn+1,座位:ev.p+1,名稱:pName(ev.p),階段:'翻牌選擇',翻到:cs(ev.flipped,R),
     桌面:G.table.map(x=>cs(x,R)),可配:ms.map(x=>cs(x,R)),選擇:cs(G.table[ti],R),
-    這步得分:n2(pts(ev.flipped,R)+pts(G.table[ti],R)),貪心型會選:cs(G.table[gi],R),和貪心型相同:gi===ti});
+    這步得分:n2(pts(ev.flipped,R)+pts(G.table[ti],R)),積極型會選:cs(G.table[gi],R),和積極型相同:gi===ti});
   saveRec();
 }
 function endRecord(){
@@ -644,7 +908,9 @@ function finishFlip(ev,ti){
   finishTurn(ev);
 }
 function finishTurn(ev){
-  PH=null;PG.turn++;PG.log.push(ev);lastEv=ev;logEv(ev);renderBoard();
+  PH=null;
+  if(PR.sweep&&(ev.took||ev.flipTook))ev.swept=sweepTable(PG,PR,ev.p);
+  PG.turn++;PG.log.push(ev);lastEv=ev;logEv(ev);renderBoard();
   maybeAutoAI();
 }
 function maybeAutoAI(){
@@ -666,7 +932,7 @@ function exportRec(){
       配對規則:'A～9 兩張加起來等於 10；10、J、Q、K 同點數配對',
       決策_出牌:'學生出手牌的那一刻：手牌、桌面、牌堆剩幾張、各家目前分數與已收的分數牌、哪些手牌能配對，以及學生的選擇；「配」是 null 表示沒有配對、把牌放到桌面',
       決策_翻牌選擇:'學生翻到的牌能跟桌面兩張以上配對時，選了哪一張',
-      貪心型與防守型會選:'同一個局面下，模擬器的貪心型、防守型會怎麼出，用來比較學生的想法',
+      積極型與混合型會選:'同一個局面下，模擬器的積極型、混合型會怎麼出，用來比較學生的想法',
       步:'整局的第幾步（每位玩家出一張手牌＋翻一張牌算一步）'},
     牌局:REC.games},null,1);
 }
@@ -685,7 +951,7 @@ function cardSm(c,R,hl){return cardHTML(c,R,hl).replace('class="card ','class="c
 function renderBoard(){
   const G=PG,R=PR;if(!G)return;
   const show=$('pShow').checked,over=isOver(G);
-  const hl=new Set();if(lastEv){[lastEv.played,lastEv.took,lastEv.flipped,lastEv.flipTook].forEach(c=>c&&hl.add(c.id));}
+  const hl=new Set();if(lastEv){[lastEv.played,lastEv.took,lastEv.flipped,lastEv.flipTook].forEach(c=>c&&hl.add(c.id));(lastEv.swept||[]).forEach(pr=>pr.forEach(c=>hl.add(c.id)));}
   const cur=over?-1:G.turn%R.players,human=isHumanTurn();
   const nHuman=G.strats.filter(s=>s==='human').length;
   const scores=G.cap.map((_,p)=>scoreOf(G,p,R)),best=Math.max(...scores),nBest=scores.filter(v=>v===best).length;
@@ -715,7 +981,8 @@ function renderBoard(){
   if(lastEv&&!(PH&&PH.phase==='pickFlip')){
     const e=lastEv;
     last=`<div class="last">上一步・<b>${G.strats[e.p]==='human'?pName(e.p):`玩家 ${e.p+1}`}</b>：出 ${cardSm(e.played,R,true)} ${e.took?`配 ${cardSm(e.took,R,true)} 收 <b>${n2(pts(e.played,R)+pts(e.took,R))}</b> 分`:'→ 放到桌面'}`+
-      (e.flipped?`<br>翻牌 ${cardSm(e.flipped,R,true)} ${e.flipTook?`配 ${cardSm(e.flipTook,R,true)} 收 <b>${n2(pts(e.flipped,R)+pts(e.flipTook,R))}</b> 分`:'→ 留在桌面'}`:'')+'</div>';
+      (e.flipped?`<br>翻牌 ${cardSm(e.flipped,R,true)} ${e.flipTook?`配 ${cardSm(e.flipTook,R,true)} 收 <b>${n2(pts(e.flipped,R)+pts(e.flipTook,R))}</b> 分`:'→ 留在桌面'}`:'')+
+      (e.swept&&e.swept.length?`<br>海底配對 ${e.swept.map(([a,b])=>cardSm(a,R,true)+cardSm(b,R,true)).join(' ')} 再收 <b>${n2(e.swept.reduce((t,[a,b])=>t+pts(a,R)+pts(b,R),0))}</b> 分`:'')+'</div>';
   }
   let status;
   if(over)status=`<b style="font-size:16px">遊戲結束！${nBest>1?'平手':`${G.strats[scores.indexOf(best)]==='human'?pName(scores.indexOf(best)):`玩家 ${scores.indexOf(best)+1}`} 獲勝`}</b>`;
@@ -865,11 +1132,11 @@ const stratLine=g=>g.map(s=>STRATS[s].replace('型','')).join('／');
 function showSim(S){
   const {R,groups,acc,n,D,M,seeds}=S,P=R.players,T=totalPts(R),Gn=groups.length;
   const st=acc.map(A=>A.scores.map(stats));
-  const theo=R.hand*T/52;
+  const theo=R.hand*T/DN();
   const desc=seeds?`${D.toLocaleString()} 種牌型 × 每副 ${M} 次 ＝ 每組 ${n.toLocaleString()} 局`:`每組 ${n.toLocaleString()} 局`;
-  const src=seeds?`牌型：從${$('spRange').value==='all'?'全部種子':`種子 ${spRangeVals().lo.toLocaleString()}～${spRangeVals().hi.toLocaleString()}`}中隨機挑選（挑選用的種子 ${S.pick}）`:`牌型：連續洗牌，種子 ${S.baseSeed}`;
+  const src=seeds?`牌型：從${$('spRange').value==='all'?'全部種子':`種子 ${spRangeVals().lo.toLocaleString()}～${spRangeVals().hi.toLocaleString()}`}中隨機挑選（挑選用的種子 ${S.pick}）`:`牌型：連續洗牌，種子 ${S.baseSeed}`+`；海底互相配對：${R.sweep?'開啟':'關閉'}`;
   let h=`<div class="panel"><h2>結果摘要 <span class="pill">${desc}</span></h2><p class="note">${src}${Gn>1?'；所有策略組都打同一批牌。':''}</p>
-  <div class="kpi"><div><b>${theo.toFixed(2)}</b><span>起手紅點理論期望值（${R.hand}×${n2(T)}÷52）</span></div>
+  <div class="kpi"><div><b>${theo.toFixed(2)}</b><span>起手紅點理論期望值（${R.hand}×${n2(T)}÷${DN()}）</span></div>
   <div><b>${(acc[0].startRed.reduce((a,b)=>a+b,0)/n/P).toFixed(2)}</b><span>起手紅點模擬平均值</span></div></div>`;
   simCSV=`${src}\n${desc}\n\n組,玩家,策略,平均分數,CI95,標準差,最低,最高,勝率,配對成功率\n`;
   if(Gn>1){
@@ -1155,11 +1422,11 @@ function runZeroCompare(){
     $('zcRun').disabled=false;
     let h=`<table class="t"><tr><th>人數</th><th>每人手牌</th><th>局數</th><th>任一位玩家 0 分的機率</th><th>至少 1 人 0 分的局</th><th>各座位 0 分機率（玩家 1 → 最後）</th><th>平均每人得分</th></tr>`;
     for(const c of res){
-      if(c.err){h+=`<tr><td>${c.P} 人</td><td>${c.hand}</td><td colspan="5" class="warn">張數超過 52 張，無法模擬</td></tr>`;continue;}
+      if(c.err){h+=`<tr><td>${c.P} 人</td><td>${c.hand}</td><td colspan="5" class="warn">張數超過牌組 ${DN()} 張，無法模擬</td></tr>`;continue;}
       const tot=c.z.reduce((a,b)=>a+b,0),pp=tot/(N*c.P);
       h+=`<tr><td><b>${c.P} 人</b></td><td>${c.hand}</td><td>${N.toLocaleString()}</td><td>${tot?`<b>${pf(pp)}</b> <span class="note">±${pf(1.96*Math.sqrt(pp*(1-pp)/(N*c.P)))}（${tot.toLocaleString()} 次）</span>`:`<b>0 次</b> <span class="note">（機率大約低於 ${(300/(N*c.P)).toFixed(3)}%）</span>`}</td><td>${pf(c.any/N)}</td><td>${c.z.map(v=>pf(v/N)).join('、')}</td><td>${(c.sum.reduce((a,b)=>a+b,0)/N/c.P).toFixed(1)}</td></tr>`;
     }
-    h+=`</table><p class="note">設定：所有玩家都是${STRATS[strat]}，桌面 ${base.table} 張，使用目前的計分設定（全副 ${n2(totalPts(base))} 分），隨機種子 ${seed}。「±」是 95% 信賴區間。<br>模擬中一次都沒出現，不代表機率是 0，只代表機率很小：用「三的法則」估計，大約低於 3 ÷ 次數。局數越多，越有機會看到罕見情況。</p>`;
+    h+=`</table><p class="note">設定：所有玩家都是${STRATS[strat]}，桌面 ${base.table} 張，使用目前的計分設定（${deckWord()} ${DN()} 張、${n2(totalPts(base))} 分），隨機種子 ${seed}。「±」是 95% 信賴區間。<br>模擬中一次都沒出現，不代表機率是 0，只代表機率很小：用「三的法則」估計，大約低於 3 ÷ 次數。局數越多，越有機會看到罕見情況。</p>`;
     $('zcOut').innerHTML=h;
   }
   start();
@@ -1189,12 +1456,13 @@ function renderCalc(){
     const den=[...Array(Math.min(k,8))].map((_,i)=>k-i).join('×')+(k>8?'×…':'');
     $('cOut').innerHTML=`<div class="formula">P(${n}, ${k}) = ${k?num:'1'} = <b>${fmt(Pm(n,k))}</b></div>
       <div class="formula">C(${n}, ${k}) = P(${n}, ${k}) ÷ ${k}! = (${k?num:'1'}) ÷ (${k?den:'1'}) = <b>${fmt(C(n,k))}</b></div>
-      <p class="note">排列 P：有順序（先拿到哪張不一樣）。組合 C：不管順序（手牌拿到哪幾張就好）。<br>例如 n=52、k=${R.hand}：一個人的起手牌共有 ${fmt(C(52,R.hand))} 種可能。</p>`;
+      <p class="note">排列 P：有順序（先拿到哪張不一樣）。組合 C：不管順序（手牌拿到哪幾張就好）。<br>例如 n=${DN()}、k=${R.hand}：一個人的起手牌共有 ${fmt(C(DN(),R.hand))} 種可能。</p>`;
   }
   // 期望值
   const hh=+$('eH').value;
-  $('eOut').innerHTML=`<div class="formula">E[起手紅點] = h × (全副總分 ÷ 52) = ${hh} × (${T} ÷ 52) ≈ <b>${(hh*T/52).toFixed(3)}</b> 分</div>
-  <p class="note">為什麼可以這樣算？每一張手牌都「平均」值 ${T}÷52 ≈ ${(T/52).toFixed(3)} 分，期望值可以直接相加（期望值的線性性質），不需要列出所有 ${fmt(C(52,Math.min(hh,52)))} 種手牌。<br>到「大量模擬」頁可以比對理論值與模擬值是否接近。</p>`;
+  const DNn=DN(),W=deckWord();
+  $('eOut').innerHTML=`<div class="formula">E[起手紅點] = h × (${W}總分 ÷ ${DNn}) = ${hh} × (${n2(T)} ÷ ${DNn}) ≈ <b>${(hh*T/DNn).toFixed(3)}</b> 分</div>
+  <p class="note">為什麼可以這樣算？每一張手牌都「平均」值 ${n2(T)}÷${DNn} ≈ ${(T/DNn).toFixed(3)} 分，期望值可以直接相加（期望值的線性性質），不需要列出所有 ${fmt(C(DNn,Math.min(hh,DNn)))} 種手牌。<br>到「大量模擬」頁可以比對理論值與模擬值是否接近。</p>`;
   // 超幾何
   const N=+$('hN').value,K=+$('hK').value,dn=+$('hn').value;
   if(K>N||dn>N){$('hOut').innerHTML='<p class="warn">K 和 n 不能大於 N。</p>';}
@@ -1209,18 +1477,21 @@ function renderCalc(){
     <p class="note">平均會抽到 n×K÷N = ${dn}×${K}÷${N} ≈ <b>${(dn*K/N).toFixed(3)}</b> 張。</p>`;
   }
   // 配對
-  const t=+$('mT').value;let mr='';
+  const t=+$('mT').value,O=DN()-1;let mr='';
   for(let r=1;r<=13;r++){
-    const m=r>=10||r===5?3:4;
-    const p=t>51?1:1-frac(C(51-m,t),C(51,t));
+    const mine=DECK.find(c=>c.r===r);if(!mine)continue;
+    const m=DECK.filter(c=>c.id!==mine.id&&canMatch(mine,c)).length;
+    const p=t>O?1:1-frac(C(O-m,t),C(O,t));
     const pr=partnerRanks(r).map(RT).join('');
-    mr+=`<tr><td>${RT(r)}</td><td>${pr}</td><td>${m}</td><td>1 − C(${51-m},${t}) ÷ C(51,${t})</td><td><b>${(p*100).toFixed(2)}%</b></td></tr>`;
+    mr+=`<tr><td>${RT(r)}</td><td>${pr}</td><td>${m}</td><td>1 − C(${O-m},${t}) ÷ C(${O},${t})</td><td><b>${(p*100).toFixed(2)}%</b></td></tr>`;
   }
   $('mOut').innerHTML=`<table class="t"><tr><th>我的牌</th><th>能配的點數</th><th>可配對的牌數 m</th><th>算式</th><th>至少一張可配</th></tr>${mr}</table>
-  <p class="note">想法：先算「桌上 ${t} 張都不能配」的機率 C(51−m, ${t}) ÷ C(51, ${t})，再用 1 減掉，就是「至少一張能配」。5 和 10～K 只能跟同點數的另外 3 張配，所以機率比較低。</p>`;
+  <p class="note">想法：其他牌共 ${O} 張。先算「桌上 ${t} 張都不能配」的機率 C(${O}−m, ${t}) ÷ C(${O}, ${t})，再用 1 減掉，就是「至少一張能配」。${DMODE==='full'?'5 和 10～K 只能跟同點數的另外 3 張配，所以機率比較低。':'半副牌模式中，m 是依你組的牌算出來的。'}</p>`;
 }
 ['cN','cK','eH','hN','hK','hn','mT'].forEach(id=>$(id).addEventListener('input',renderCalc));
-$('hPreset').onchange=()=>{const v=$('hPreset').value;if(v!=='custom'){$('hK').value=v;$('hN').value=52;}renderCalc();};
+const HP={rA:c=>isRed(c)&&c.r===1,red:isRed,r29:c=>isRed(c)&&c.r>=2&&c.r<=9,r10:c=>isRed(c)&&c.r>=10,K:c=>c.r===13,H:c=>c.s==='H',pts:c=>!!SCORE[c.id]};
+function hpLabels(){for(const o of $('hPreset').options){const f=HP[o.value];if(!f)continue;o.textContent=o.textContent.replace(/（\d+ 張）$/,'')+`（${DECK.filter(f).length} 張）`;}}
+$('hPreset').onchange=()=>{hpLabels();const v=$('hPreset').value;if(v!=='custom'){$('hK').value=DECK.filter(HP[v]).length;$('hN').value=DN();}renderCalc();};
 
 /* ---------- 分頁 ---------- */
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
